@@ -35,19 +35,19 @@ def _message_key(
     sender: str,
     text: str,
     display_time: str,
-    capture_date: str,
     occurrence: int,
 ) -> tuple[str, str]:
     if message_id:
         raw = f"divar:{chat_id}:{message_id}"
         return hashlib.sha256(raw.encode("utf-8")).hexdigest(), "native"
 
+    # Do not include capture date/time: re-importing the same visible history
+    # on another day must produce the same key and remain idempotent.
     payload = {
         "chat_id": chat_id,
         "sender": sender,
         "text": " ".join(text.split()),
         "display_time": _normalize_digits(display_time),
-        "capture_date": capture_date,
         "occurrence": occurrence,
     }
     raw = json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
@@ -74,7 +74,6 @@ def dom_snapshot_to_batch(
         raise ValueError("فیلد conversation_id خالی است.")
 
     captured_at = _parse_datetime(payload.get("captured_at"))
-    capture_date = captured_at.date().isoformat()
     raw_messages = payload.get("messages")
     if not isinstance(raw_messages, list):
         raise TypeError("فیلد messages باید آرایه باشد.")
@@ -109,7 +108,6 @@ def dom_snapshot_to_batch(
             sender=sender,
             text=text,
             display_time=display_time,
-            capture_date=capture_date,
             occurrence=occurrence,
         )
 
