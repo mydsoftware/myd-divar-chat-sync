@@ -12,7 +12,8 @@ def test_gateway_sends_secret_in_body_not_url_or_headers(monkeypatch):
     def fake_post(url, **kwargs):
         captured["url"] = url
         captured.update(kwargs)
-        return httpx.Response(200, json={"ok": True, "messages_inserted": 1})
+        request = httpx.Request("POST", url)
+        return httpx.Response(200, json={"ok": True, "messages_inserted": 1}, request=request)
 
     monkeypatch.setattr("myd_chat_sync.gateway.httpx.post", fake_post)
     batch = SyncBatch(
