@@ -57,3 +57,43 @@ Webhook فقط پیام‌های جدید پس از ثبت subscription را پ�
 - سه محیط Windows، Android/Termux و GitHub Actions باید مستقل بمانند و هرکدام به‌صورت امن به Gateway مشترک Sheets متصل شوند.
 - GitHub Actions نشست مرورگر محلی را به ارث نمی‌برد؛ باید روش credential مستقل و امن برای آن تعریف شود.
 
+
+
+## ۵. ساختار تأییدشده DOM صفحه گفتگوی بازشده
+
+بررسی snapshot واقعی صفحه گفتگو، ساختار زیر را تأیید کرد:
+
+- محدوده پیام‌ها: `.scroller.sdea29.sd859b` (کلاس‌های هش‌شده ممکن است در نسخه‌های بعدی تغییر کنند).
+- ریشه هر پیام: `[data-testid="message-root"]`
+- متن پیام: `[data-testid="message-body"]`
+- ساعت نمایشی: `.kt-message-info__text`
+- پیام طرف مقابل: ریشه دارای کلاس `kt-message--peer`
+- پیام حساب جاری: ریشه فاقد کلاس `kt-message--peer`
+- wrapper دارای `data-indexincache` ترتیب cache را نشان می‌دهد، نه شناسه پایدار پیام.
+
+### قرارداد خروجی DOM
+
+ابزار Console یک JSON با این فیلدها تولید می‌کند:
+
+- `conversation_id`
+- `captured_at`
+- `messages[].text`
+- `messages[].time`
+- `messages[].sender` با مقادیر `peer` یا `self`
+- `messages[].index` و `messages[].cache_index`
+
+ماژول `myd_chat_sync.divar_dom` این ساختار را به `SyncBatch` مشترک تبدیل می‌کند. دستور:
+
+```bash
+myd-chat-sync import-dom --snapshot conversation-messages.json --output sync-batch.json
+```
+
+با افزودن `--push`، batch به Gateway گوگل ارسال می‌شود. بدون این گزینه هیچ داده‌ای به Sheets ارسال نمی‌شود.
+
+### محدودیت زمانی و dedup در DOM
+
+ساعت DOM به‌صورت HH:mm نمایش داده می‌شود و در snapshot آزمایش‌شده تاریخ و timezone مستقل نداشت. برای جلوگیری از جعل زمان ارسال، فیلد `timestamp` در پیام‌های DOM برابر زمان ثبت snapshot است و `timestamp_quality=observed_at` دارد؛ ساعت اصلی در `display_time` نگهداری می‌شود.
+
+اگر شناسه native پیام در خروجی آینده در دسترس باشد، برای dedup استفاده می‌شود. در غیر این صورت کلید fallback از conversation، sender، متن، ساعت نمایشی، تاریخ capture و occurrence پیام‌های کاملاً مشابه ساخته می‌شود. این روش برای همگام‌سازی تکراری همان پیام‌ها مناسب است، اما در نبود شناسه native تضمین یکتایی مطلق ندارد. `index` و `cache_index` عمداً جزو هویت پیام نیستند، چون با بارگذاری تاریخچه و تغییر ترتیب DOM ممکن است عوض شوند.
+
+این مرحله واردسازی یک snapshot گفتگو را فراهم می‌کند؛ هنوز پیمایش خودکار همه گفتگوها، بارگذاری کامل تاریخچه و اجرای Collector بدون مرورگر احراز هویت‌شده پیاده‌سازی نشده است.
