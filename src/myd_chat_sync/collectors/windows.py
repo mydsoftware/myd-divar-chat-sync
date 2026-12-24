@@ -109,11 +109,14 @@ class WindowsDivarCollector:
               cache_index: wrapper.getAttribute('data-indexincache')
             };
           }).filter(Boolean);
-          const scroller = [...document.querySelectorAll('*')].find(el =>
-            el.querySelector('[data-testid="message-root"]') &&
-            el.scrollHeight > el.clientHeight + 20 &&
-            getComputedStyle(el).overflowY !== 'visible'
-          );
+          let scroller = document.querySelector('[data-testid="message-root"]')?.parentElement;
+          while (scroller && scroller !== document.body) {
+            const style = getComputedStyle(scroller);
+            if (scroller.scrollHeight > scroller.clientHeight + 20 &&
+                /(auto|scroll)/.test(style.overflowY)) break;
+            scroller = scroller.parentElement;
+          }
+          if (scroller === document.body) scroller = null;
           return {
             conversation_id: location.pathname.split('/').filter(Boolean).at(-1),
             captured_at: new Date().toISOString(),
@@ -231,7 +234,7 @@ class WindowsDivarCollector:
               let el = root.parentElement, target = null;
               while (el && el !== document.body) {
                 if (el.scrollHeight > el.clientHeight + 20 &&
-                    getComputedStyle(el).overflowY !== 'visible') {
+                    /(auto|scroll)/.test(getComputedStyle(el).overflowY)) {
                   target = el; break;
                 }
                 el = el.parentElement;
