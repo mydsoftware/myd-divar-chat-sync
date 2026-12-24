@@ -74,11 +74,6 @@ myd-chat-sync collect-windows --profile personal --max-chats 10
 
 نسخه Android Native در فاز مستقل Kotlin/WebView پیاده‌سازی خواهد شد؛ روش Termux در معماری هدف نهایی نیست.
 
-<!-- legacy Termux setup retained below for historical reference until Android Native release -->
-## Android Native
-
-نسخه Android Native در فاز مستقل Kotlin/WebView پیاده‌سازی خواهد شد. اجرای Termux بخشی از معماری هدف نهایی نیست.
-
 ## متغیرهای محیطی
 
 | متغیر | کاربرد |
@@ -86,7 +81,7 @@ myd-chat-sync collect-windows --profile personal --max-chats 10
 | `MYD_GOOGLE_SPREADSHEET_ID` | شناسه فایل Google Spreadsheet |
 | `MYD_GOOGLE_CLIENT_SECRETS` | مسیر OAuth client JSON؛ پیش‌فرض `credentials.json` |
 | `MYD_GOOGLE_TOKEN` | مسیر توکن محلی؛ پیش‌فرض `token.json` |
-| `MYD_GOOGLE_OPEN_BROWSER` | بازکردن خودکار مرورگر؛ پیش‌فرض در Windows روشن و در Termux خاموش |
+| `MYD_GOOGLE_OPEN_BROWSER` | بازکردن خودکار مرورگر؛ پیش‌فرض در Windows روشن |
 
 ## قرارداد داده و محدودیت هم‌زمانی
 
@@ -94,12 +89,12 @@ myd-chat-sync collect-windows --profile personal --max-chats 10
 - پیام قدیمی حذف نمی‌شود.
 - Dedup بر اساس `message_key` است.
 - نوشتن پیام‌ها، به‌روزرسانی گفتگوها و SyncLog از طریق یک درخواست values.batchUpdate انجام می‌شود.
-- Google Sheets قید یکتایی و تراکنش شرطی برای `message_key` ندارد. بنابراین در این معماری مستقیم، فقط **یک دستگاه/فرآیند باید هم‌زمان نویسنده باشد**. اجرای هم‌زمان Windows و Termux ممکن است در فاصله خواندن و نوشتن باعث race و درج تکراری شود.
+- Google Sheets قید یکتایی و تراکنش شرطی برای `message_key` ندارد. بنابراین در این معماری مستقیم، فقط **یک دستگاه/فرآیند باید هم‌زمان نویسنده باشد**. اجرای هم‌زمان چند Writer ممکن است در فاصله خواندن و نوشتن باعث race و درج تکراری شود.
 - شیت‌های Ads و Contacts فعلاً ایجاد می‌شوند، اما منطق استخراج و upsert مستقل آن‌ها در این نسخه فعال نیست.
 
 ## وضعیت Collector
 
-این پروژه فعلاً snapshot یک گفتگو را import می‌کند. پیمایش خودکار تمام گفتگوها، بارگذاری کامل تاریخچه و دریافت مستقل پیام‌ها بدون مرورگر احراز هویت‌شده هنوز تکمیل نشده است. اتصال مستقیم Sheets به‌تنهایی این قابلیت‌های جمع‌آوری را ایجاد نمی‌کند.
+Windows Auto Collector نسخه اولیه دارد؛ با این حال پوشش کامل فهرست مجازی و تاریخچه پیام‌ها باید روی حساب واقعی و ساختار فعلی دیوار اعتبارسنجی شود. اتصال مستقیم Sheets به‌تنهایی این قابلیت‌های جمع‌آوری را ایجاد نمی‌کند.
 
 جزئیات API رسمی دیوار: [docs/DIVAR_API_FINDINGS.md](docs/DIVAR_API_FINDINGS.md)
 راهنمای اتصال مستقیم: [docs/DIRECT_GOOGLE_SHEETS.md](docs/DIRECT_GOOGLE_SHEETS.md)
