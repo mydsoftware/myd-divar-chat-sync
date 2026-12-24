@@ -2,23 +2,25 @@
 
 سامانه آرشیو و همگام‌سازی افزایشی گفتگوهای حساب دیوار با یک Google Sheets مرکزی؛ با سه محیط اجرای مستقل: Windows، Android/Termux و GitHub Actions.
 
-> وضعیت: اسکلت مهندسی اولیه. اتصال واقعی به رابط گفتگوهای دیوار هنوز پیاده‌سازی نشده است؛ تا زمان بررسی روش احراز هویت و ساختار واقعی داده، هیچ استخراج موفقی ادعا نمی‌شود.
+> وضعیت: هسته مشترک، دروازه Sheets و ابزار کشف شناسه از snapshot صفحه /chat آماده‌اند. استخراج زنده پیام‌ها و اتصال واقعی به حساب/Google Sheets هنوز فعال نشده است.
 
 ## معماری
+- **Shared Python Core:** مدل داده، نرمال‌سازی، اعتبارسنجی و dedup.
+- **Conversation Discovery:** استخراج شناسه گفتگوها از `controls[].href` در snapshot صفحه رسمی /chat.
+- **Collectors:** آداپتورهای مستقل برای Windows، Android/Termux و GitHub Actions.
+- **Google Apps Script Gateway:** دروازه مرکزی نوشتن در Sheets با Lock و dedup.
+- **GitHub Actions:** اجرای دستی و زمان‌بندی‌شده با Secrets مستقل.
 
-- **Shared Python Core:** مدل داده، نرمال‌سازی، اعتبارسنجی، ساخت کلید یکتا و CLI مشترک.
-- **Collectors:** آداپتورهای مستقل برای Windows، Android/Termux و GitHub Actions. هر آداپتور فقط داده مجاز و قابل دسترس همان محیط را جمع‌آوری می‌کند.
-- **Google Apps Script Gateway:** دروازه مرکزی نوشتن در Sheets با `LockService` برای سریال‌سازی درخواست‌های هم‌زمان و جلوگیری از درج تکراری.
-- **Google Sheets:** آرشیو مرکزی و قابل مشاهده.
-- **GitHub Actions:** اجرای دستی و زمان‌بندی‌شده؛ نیازمند Secretهای مستقل و نشست معتبر دیوار است.
+## کشف شناسه گفتگوها از snapshot
 
-## برگه‌های Google Sheets
+پس از ورود به حساب دیوار، صفحه `https://divar.ir/chat` را باز کنید و گزارش ساختار صفحه را ذخیره کنید. برای پوشش چت‌های قدیمی‌تر، ناحیه فهرست گفتگوها را تا انتها پیمایش و گزارش را دوباره تهیه کنید.
 
-- `Chats`: فهرست گفتگوها
-- `Messages`: پیام‌ها، با `message_key` یکتا
-- `Ads`: اطلاعات آگهی مرتبط
-- `Contacts`: اطلاعات مخاطب (فقط فیلدهای قابل استخراج)
-- `SyncLog`: گزارش اجرا
+```bash
+python -m pip install -e .
+myd-chat-sync discover --snapshot page-structure.json --output conversation_ids.json
+```
+
+این فرمان فقط شناسه‌های گفتگو را استخراج می‌کند؛ پیام‌ها را دریافت یا به Google Sheets ارسال نمی‌کند. چت پستچی حذف می‌شود و شناسه‌های UUID و کوتاه پشتیبانی می‌شوند.
 
 ## نصب Windows
 
@@ -40,39 +42,27 @@ python -m venv .venv
 python -m pip install -e ".[dev]"
 ```
 
-## پیکربندی
-
-متغیرهای محیطی:
+## پیکربندی Gateway
 
 - `MYD_SYNC_ENDPOINT`: آدرس Web App مربوط به Google Apps Script.
-- `MYD_SYNC_TOKEN`: توکن تصادفی مشترک برای دروازه (در Secretهای GitHub و محیط محلی نگهداری شود).
-- `MYD_COLLECTOR`: نام آداپتور فعال؛ تا زمان پیاده‌سازی آداپتور دیوار، مقدار پیش‌فرض `none` است.
+- `MYD_SYNC_TOKEN`: توکن تصادفی مشترک Gateway.
+- `DIVAR_API_KEY` و `DIVAR_ACCESS_TOKEN`: فقط در صورت داشتن مجوزهای رسمی Kenar.
 
-فایل `.env` را در Git commit نکنید. برای تنظیم محلی از `.env.example` استفاده کنید.
+فایل `.env` و اطلاعات نشست/توکن را در Git commit نکنید.
 
-## قرارداد داده
+## قرارداد داده و dedup
 
-هر پیام باید `chat_id` پایدار داشته باشد. در صورت وجود شناسه پایدار پیام از آن استفاده می‌شود؛ در غیر این صورت کلید deterministic بر اساس فیلدهای نرمال‌شده ساخته می‌شود و ممکن است در پیام‌های هم‌متن/هم‌زمان ابهام داشته باشد. این fallback باید در گزارش مشخص باشد. هرگز شناسه مصنوعی را به‌عنوان شناسه رسمی دیوار معرفی نکنید.
+شناسه native پیام اولویت دارد. در نبود آن، کلید deterministic ساخته می‌شود که تضمین یکتایی مطلق ندارد. پیام‌های قدیمی در Sheet حذف نمی‌شوند و درج مجدد با `message_key` کنترل می‌شود.
 
-## اجرای تست‌ها
+## وضعیت فازها
 
-```bash
-python -m pytest
-```
+1. [x] اسکلت و هسته داده
+2. [x] Gateway مرکزی با dedup
+3. [x] کشف شناسه از ساختار واقعی صفحه /chat
+4. [ ] پیمایش کامل فهرست و تأیید تعداد کل گفتگوها
+5. [ ] دریافت پیام‌ها از API رسمی یا DOM صفحه گفتگو
+6. [ ] راه‌اندازی واقعی Google Sheets
+7. [ ] تکمیل و آزمون مستقل Windows، Android/Termux و GitHub Actions
 
-## اتصال رسمی به گفتگوهای دیوار
-
-یافته‌های API رسمی، مجوزهای موردنیاز، محدودیت فهرست گفتگوها و طرح Backfill/Webhook در [docs/DIVAR_API_FINDINGS.md](docs/DIVAR_API_FINDINGS.md) مستند شده است. کلاینت فقط‌خواندنی Kenar و تبدیل پاسخ گفتگو به قرارداد مشترک در هسته اضافه شده‌اند؛ دریافت زنده هنوز به مجوزهای واقعی و کشف شناسه گفتگوها نیاز دارد.
-
-## راه‌اندازی Google Sheets\n\nراهنمای کامل انتشار Gateway و تنظیم Script Properties در [docs/GOOGLE_SHEETS_SETUP.md](docs/GOOGLE_SHEETS_SETUP.md) قرار دارد.\n\n## وضعیت فازها
-
-1. [x] ایجاد مخزن و اسکلت اولیه
-2. [x] هسته مدل داده و دروازه مرکزی اتمیک (نسخه اولیه)
-3. [ ] بررسی ساختار واقعی گفتگوهای دیوار و طراحی Collector
-4. [ ] اتصال و تست واقعی Google Sheets
-5. [ ] تکمیل Windows و Android/Termux
-6. [ ] تکمیل GitHub Actions، تست هم‌زمانی و ممیزی امنیتی
-
-## امنیت
-
-کوکی/توکن نشست دیوار و Google credentials را در سورس، خروجی CLI، لاگ یا فایل‌های عمومی قرار ندهید. اطلاعات گفتگوها در مخزن GitHub ذخیره نمی‌شوند. دروازه Apps Script را فقط با دسترسی محدود و توکن تصادفی استفاده کنید و در صورت افشا آن را rotate کنید.
+جزئیات API و محدودیت‌ها: [docs/DIVAR_API_FINDINGS.md](docs/DIVAR_API_FINDINGS.md)
+راهنمای Gateway: [docs/GOOGLE_SHEETS_SETUP.md](docs/GOOGLE_SHEETS_SETUP.md)
