@@ -103,8 +103,7 @@ class WindowsDivarCollector:
               text: (body.innerText || body.textContent || '').trim(),
               time: (time?.innerText || time?.textContent || '').trim(),
               sender: peer ? 'peer' : 'self',
-              message_id: root.getAttribute('data-message-id') ||
-                root.getAttribute('data-id') || null,
+              message_id: root.getAttribute('data-message-id') || null,
               cache_index: wrapper.getAttribute('data-indexincache')
             };
           }).filter(Boolean);
@@ -134,12 +133,15 @@ class WindowsDivarCollector:
         while time.monotonic() < deadline:
             if page.locator("a[href*='/chat/']").count() > 0:
                 return
-            if page.locator("input[type='password']").count() == 0:
-                # The inbox may be empty; its URL is still a useful login signal.
-                if "/chat" in page.url and page.locator("body").count():
-                    page.wait_for_timeout(1000)
-                    if page.locator("a[href*='/chat/']").count() > 0:
-                        return
+            current = urlsplit(page.url)
+            if (
+                current.hostname in {"divar.ir", "www.divar.ir"}
+                and current.path.rstrip("/") == "/chat"
+                and page.locator("input[type='password']").count() == 0
+            ):
+                # A logged-in account can legitimately have an empty inbox.
+                page.wait_for_timeout(2000)
+                return
             page.wait_for_timeout(1000)
         raise BrowserCollectorError(
             "ورود به دیوار تأیید نشد. در پنجره بازشده وارد حساب شوید و دوباره اجرا کنید."
