@@ -41,7 +41,7 @@ def test_expired_lease_is_recoverable():
         second = queue.claim_pending(now=111, lease_seconds=10)[0]
         assert first.lease_token != second.lease_token
         assert queue.mark_synced("m-1", first.lease_token) is False
-        assert queue.mark_synced("m-1", second.lease_token) is True
+        assert queue.mark_synced("m-1", second.lease_token, now=112) is True
 
 
 def test_retry_backoff_then_terminal_failure():
@@ -68,7 +68,7 @@ def test_stale_lease_cannot_mutate_row():
         old = queue.claim_pending(now=1, lease_seconds=1)[0]
         new = queue.claim_pending(now=3, lease_seconds=10)[0]
         assert queue.mark_failed("m-1", old.lease_token, "late") is None
-        assert queue.mark_synced("m-1", new.lease_token)
+        assert queue.mark_synced("m-1", new.lease_token, now=4)
 
 def test_two_connections_cannot_claim_same_message(tmp_path):
     db = tmp_path / "shared.sqlite3"
@@ -80,7 +80,7 @@ def test_two_connections_cannot_claim_same_message(tmp_path):
         second_claim = second_queue.claim_pending(now=10)
         assert len(first_claim) == 1
         assert second_claim == []
-        assert first_queue.mark_synced("m-1", first_claim[0].lease_token)
+        assert first_queue.mark_synced("m-1", first_claim[0].lease_token, now=11)
     finally:
         first_queue.close()
         second_queue.close()
