@@ -30,8 +30,9 @@ function doPost(e) {
     if (body.schema_version !== 1 || !body.run_id || !body.source) {
       return json_({ok:false, error:"invalid_payload"});
     }
-    const ss = SpreadsheetApp.getActiveSpreadsheet();
-    if (!ss) return json_({ok:false, error:"spreadsheet_not_bound"});
+    const spreadsheetId = PropertiesService.getScriptProperties().getProperty("SPREADSHEET_ID");
+    if (!spreadsheetId) return json_({ok:false, error:"spreadsheet_id_not_configured"});
+    const ss = SpreadsheetApp.openById(spreadsheetId);
 
     Object.keys(SHEETS).forEach(name => ensureSheet_(ss, name, SHEETS[name]));
     const messageSheet = ss.getSheetByName("Messages");
@@ -82,9 +83,14 @@ function upsertChats_(sheet, chats, now) {
   if (last > 1) sheet.getRange(2, 1, last - 1, 1).getValues().forEach((r, i) => ids.set(String(r[0]), i + 2));
   chats.forEach(c => {
     if (!c || !c.chat_id) return;
-    const row = [c.chat_id, c.ad_id || "", c.contact_name || "", c.last_message_at || "",
-      JSON.stringify(c.metadata || {}), now];
     const existingRow = ids.get(String(c.chat_id));
+    const previous = existingRow
+      ? sheet.getRange(existingRow, 1, 1, SHEETS.Chats.length).getValues()[0]
+      : ["", "", "", "", "{}", ""];
+    const metadata = c.metadata && Object.keys(c.metadata).length
+      ? JSON.stringify(c.metadata) : (previous[4] || "{}");
+    const row = [c.chat_id, c.ad_id || previous[1], c.contact_name || previous[2],
+      c.last_message_at || previous[3], metadata, now];
     if (existingRow) sheet.getRange(existingRow, 1, 1, row.length).setValues([row]);
     else {
       sheet.appendRow(row);
