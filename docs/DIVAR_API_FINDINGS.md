@@ -2,7 +2,27 @@
 
 تاریخ بررسی: 2026-12-24
 
-## ۱. دریافت جزئیات یک گفتگو
+## ۱. کشف شناسه گفتگوها از رابط رسمی /chat
+
+گزارش ساختار صفحه‌ای که کاربر از `https://divar.ir/chat` تهیه کرده، این الگو را تأیید می‌کند:
+
+- لینک هر گفتگو یک anchor با مسیر `/chat/{conversation_id}` است.
+- شناسه‌ها فقط UUID نیستند؛ نمونه‌های کوتاه مانند `waI42N2O` نیز وجود دارند.
+- چت پستچی با مسیر `/chat/postchi` باید از فهرست گفتگوهای عادی کنار گذاشته شود.
+- فهرست در یک ناحیه اسکرول‌شونده/احتمالاً virtualized قرار دارد.
+- فیلدهای `listingState.anchorCount` و `listingLinkCount` برای کشف گفتگوها مناسب نیستند؛ در گزارش واقعی صفر بودند، در حالی که گفتگوها در `controls` حضور داشتند.
+
+ماژول `myd_chat_sync.divar_snapshot` شناسه‌ها را از `controls[].href` استخراج، تکراری‌ها را حذف و ترتیب مشاهده را حفظ می‌کند. این مرحله فقط کشف شناسه است و به‌معنای استخراج پیام‌ها نیست.
+
+### اجرای کشف شناسه
+
+```bash
+myd-chat-sync discover --snapshot page-structure.json --output conversation_ids.json
+```
+
+برای پوشش کامل فهرست، گزارش باید پس از پیمایش ناحیه گفتگوها تهیه شود؛ یک snapshot از وضعیت فعلی الزاماً تمام چت‌های موجود را شامل نمی‌شود.
+
+## ۲. دریافت جزئیات یک گفتگو از API رسمی Kenar
 
 SDK رسمی Python دیوار (divar-ir/kenar-sdk-python) متد زیر را مستند کرده است:
 - Method: GET
@@ -10,7 +30,7 @@ SDK رسمی Python دیوار (divar-ir/kenar-sdk-python) متد زیر را م
 - API Key permission: CHAT_READ_CONVERSATION
 - OAuth scope: CHAT_CONVERSATION_READ.conversation_id
 
-پاسخ شامل conversation و messages است. مدل پیام شامل شناسه id، فرستنده، زمان sent_at، نوع، متن و داده‌های رسانه‌ای است. طبق مستند SDK، این endpoint فقط پیام‌های متنی را برمی‌گرداند و آن‌ها را به ترتیب صعودی مرتب می‌کند؛ جزئیات مکالمه/پیام‌ها تا زمان انقضای OAuth token برگردانده می‌شود.
+پاسخ شامل conversation و messages است. طبق مستند SDK، این endpoint پیام‌های متنی را به ترتیب صعودی برمی‌گرداند.
 
 منابع:
 - https://github.com/divar-ir/kenar-sdk-python/blob/main/docs/ChatAPIApi.md
@@ -18,7 +38,7 @@ SDK رسمی Python دیوار (divar-ir/kenar-sdk-python) متد زیر را م
 - https://github.com/divar-ir/kenar-sdk-python/blob/main/docs/ChatapiMessage.md
 - https://github.com/divar-ir/kenar-sdk-python/blob/main/docs/ChatapiConversation.md
 
-## ۲. دریافت پیام‌های جدید با Webhook
+## ۳. دریافت پیام‌های جدید با Webhook
 
 مستند رسمی Events از رویداد NEW_MESSAGE_ON_POST پشتیبانی می‌کند. برای ثبت subscription:
 - API Key permission: EVENTS_REGISTER_SUBSCRIPTION
@@ -26,34 +46,14 @@ SDK رسمی Python دیوار (divar-ir/kenar-sdk-python) متد زیر را م
 - یا برای تمام گفتگوهای آگهی‌های کاربر در نقش آگهی‌گذار: CHAT_SUPPLIER_ALL_CONVERSATIONS_READ
 - endpoint: POST /v1/open-platform/events/subscriptions
 
-Payload رویداد شامل new_message.id، new_message.conversation.id، conversation.post_token، sender.side، sent_at و text است. دیوار به Webhook ثبت‌شده در پنل کنار درخواست POST می‌فرستد و اصالت درخواست باید با هدر Authorization/identification key بررسی شود.
-
+Webhook فقط پیام‌های جدید پس از ثبت subscription را پوشش می‌دهد و جایگزین backfill تاریخچه نیست.
 منبع: https://divar-ir.github.io/kenar-docs/events/
 
-## ۳. شکاف مهم: فهرست گفتگوها
+## ۴. شکاف‌های باقی‌مانده
 
-در API surface مستندشده SDK فعلی، endpoint دریافت جزئیات گفتگو با conversation_id وجود دارد؛ اما endpoint فهرست‌کردن تمام conversation IDهای حساب در فهرست Chat API آن SDK دیده نمی‌شود.
+- snapshot فعلی فقط لینک‌های بارگذاری‌شده/قابل مشاهده در DOM را دارد؛ پیمایش کامل باید جداگانه اعتبارسنجی شود.
+- برای دریافت متن پیام‌ها باید یک snapshot از صفحه جزئیات یک گفتگو یا دسترسی مجاز Kenar داشته باشیم.
+- تا وقتی ساختار پیام‌ها و روش احراز هویت هر محیط بررسی نشده، Collector زنده فعال نمی‌شود.
+- سه محیط Windows، Android/Termux و GitHub Actions باید مستقل بمانند و هرکدام به‌صورت امن به Gateway مشترک Sheets متصل شوند.
+- GitHub Actions نشست مرورگر محلی را به ارث نمی‌برد؛ باید روش credential مستقل و امن برای آن تعریف شود.
 
-بنابراین:
-- API دریافت جزئیات برای گفتگوهایی که شناسه‌شان را داریم قابل استفاده است، مشروط به مجوز واقعی.
-- Webhook برای جمع‌آوری پیام‌های جدید پس از ثبت subscription مناسب است؛ تاریخچه قبل از subscription را backfill نمی‌کند.
-- برای آرشیو اولیه تمام گفتگوهای موجود، باید روش رسمی/مجاز کشف conversation IDها در کنار دیوار بررسی شود یا از رابط قابل مشاهده حساب کاربر به‌عنوان منبع فهرست گفتگوها استفاده شود. هیچ endpoint حدسی نباید فراخوانی شود.
-
-## ۴. نتیجه معماری
-
-مسیر پیشنهادی دو مرحله‌ای است:
-1. Backfill: کشف conversation IDهای موجود از منبعی که کاربر مجاز به مشاهده آن است؛ سپس دریافت جزئیات هر گفتگو از API رسمی در صورت داشتن scope.
-2. Continuous sync: دریافت رویدادهای NEW_MESSAGE از Webhook برای گفتگوهای تحت پوشش؛ در کنار اجرای دوره‌ای کلاینت‌ها برای بازیابی رویدادهای ازدست‌رفته و همسان‌سازی مجدد.
-
-برای اینکه هر سه کلاینت Windows، Android/Termux و GitHub Actions مستقل باشند، توکن/مجوز هر محیط باید به‌صورت امن قابل دسترس باشد. Webhook دیوار نیز یک ورودی server-side جداگانه است و نباید با اجرای دوره‌ای GitHub Actions اشتباه گرفته شود.
-
-## ۵. موارد نیازمند اعتبارسنجی پیش از Collector
-
-- آیا حساب کاربر در پنل کنار ثبت‌نام و مجوز لازم را می‌تواند دریافت کند؟
-- آیا دسترسی CHAT_CONVERSATION_READ برای گفتگوهای موردنظر کاربر قابل اخذ است؟
-- چگونه conversation IDهای تمام چت‌های موجود از رابط رسمی قابل کشف هستند؟
-- آیا OAuth consent می‌تواند scopeهای لازم را به اپلیکیشن بدهد؟
-- آیا refresh token و token rotation در هر سه محیط قابل مدیریت امن است؟
-- برای Webhook، endpoint عمومی HTTPS با بررسی دقیق identification key لازم است؛ Apps Script به‌تنهایی نباید فرض شود که امکان خواندن Authorization header ورودی را دارد.
-
-تا پاسخ این موارد مشخص نشود، ادعای استخراج همه چت‌های تاریخی یا فعال بودن sync زنده صحیح نیست.
