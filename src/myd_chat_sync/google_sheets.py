@@ -367,9 +367,8 @@ class GoogleSheetsClient:
                     row = list(old_entry[1]) if old_entry else [""] * len(chat_headers)
                     row.extend([""] * (len(chat_headers) - len(row)))
 
-                    old_value = lambda key: (
-                        row[chat_map[key]] if key in chat_map else ""
-                    )
+                    def old_value(key: str) -> Any:
+                        return row[chat_map[key]] if key in chat_map else ""
                     metadata = chat.get("metadata") or {}
                     metadata_json = (
                         json.dumps(metadata, ensure_ascii=False)
