@@ -69,3 +69,18 @@ def test_stale_lease_cannot_mutate_row():
         new = queue.claim_pending(now=3, lease_seconds=10)[0]
         assert queue.mark_failed("m-1", old.lease_token, "late") is None
         assert queue.mark_synced("m-1", new.lease_token)
+
+def test_two_connections_cannot_claim_same_message(tmp_path):
+    db = tmp_path / "shared.sqlite3"
+    first_queue = SQLiteMessageQueue(db)
+    second_queue = SQLiteMessageQueue(db)
+    try:
+        first_queue.enqueue([message()])
+        first_claim = first_queue.claim_pending(now=10)
+        second_claim = second_queue.claim_pending(now=10)
+        assert len(first_claim) == 1
+        assert second_claim == []
+        assert first_queue.mark_synced("m-1", first_claim[0].lease_token)
+    finally:
+        first_queue.close()
+        second_queue.close()
