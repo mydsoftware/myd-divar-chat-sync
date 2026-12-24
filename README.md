@@ -18,7 +18,8 @@ git clone https://github.com/mydsoftware/myd-divar-chat-sync.git
 cd myd-divar-chat-sync
 py -3.11 -m venv .venv
 .\.venv\Scripts\Activate.ps1
-python -m pip install -e .
+python -m pip install -e ".[windows,dev]"
+python -m playwright install chromium
 ```
 
 ## راه‌اندازی Google API (یک‌بار)
