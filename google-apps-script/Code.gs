@@ -5,7 +5,7 @@
  */
 const SHEETS = {
   Chats: ["chat_id", "ad_id", "contact_name", "last_message_at", "metadata_json", "updated_at"],
-  Messages: ["message_key", "chat_id", "message_id", "ad_id", "sender_id", "sender_name", "direction", "text", "timestamp", "attachment", "identity_quality", "first_seen_at"],
+  Messages: ["message_key", "chat_id", "message_id", "ad_id", "sender_id", "sender_name", "direction", "text", "timestamp", "attachment", "identity_quality", "first_seen_at", "display_time", "timestamp_quality"],
   Ads: ["ad_id", "chat_id", "metadata_json", "updated_at"],
   Contacts: ["contact_key", "chat_id", "contact_name", "metadata_json", "updated_at"],
   SyncLog: ["run_id", "source", "started_at", "finished_at", "chats_received", "messages_received", "messages_inserted", "status"]
