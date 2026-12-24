@@ -198,13 +198,20 @@ class WindowsDivarCollector:
 
         for _ in range(self.history_scroll_rounds):
             snapshot = self._message_snapshot(page)
+            occurrences = {}
             for item in snapshot["messages"]:
-                identity = (
-                    item.get("message_id"),
+                if not item.get("text") or not item.get("time"):
+                    continue
+                fingerprint = (
                     item.get("sender"),
                     " ".join((item.get("text") or "").split()),
                     item.get("time"),
-                    item.get("cache_index"),
+                )
+                occurrence = occurrences.get(fingerprint, 0)
+                occurrences[fingerprint] = occurrence + 1
+                identity = (
+                    ("native", item["message_id"]) if item.get("message_id")
+                    else ("fallback", *fingerprint, occurrence)
                 )
                 gathered.setdefault(identity, item)
 
