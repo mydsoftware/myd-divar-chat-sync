@@ -124,31 +124,40 @@ class SQLiteMessageQueue:
             raise ValueError("limit and lease_seconds must be positive")
         instant = _utc_now() if now is None else float(now)
         token = uuid.uuid4().hex
-        with self._lock, self._connection:
-            rows = self._connection.execute(
-                """
-                SELECT message_key, payload_json, attempt_count
-                FROM message_queue
-                WHERE status='pending'
-                  AND next_attempt_at <= ?
-                  AND (lease_until IS NULL OR lease_until <= ?)
-                ORDER BY created_at, message_key
-                LIMIT ?
-                """,
-                (instant, instant, limit),
-            ).fetchall()
+        # BEGIN IMMEDIATE serializes competing claimers across separate
+        # SQLite connections/processes before they select eligible rows.
+        with self._lock:
+            self._connection.execute("BEGIN IMMEDIATE")
+            try:
+                rows = self._connection.execute(
+                    """
+                    SELECT message_key, payload_json, attempt_count
+                    FROM message_queue
+                    WHERE status='pending'
+                      AND next_attempt_at <= ?
+                      AND (lease_until IS NULL OR lease_until <= ?)
+                    ORDER BY created_at, message_key
+                    LIMIT ?
+                    """,
+                    (instant, instant, limit),
+                ).fetchall()
+                if rows:
+                    keys = [row["message_key"] for row in rows]
+                    placeholders = ",".join("?" for _ in keys)
+                    self._connection.execute(
+                        f"""
+                        UPDATE message_queue
+                        SET lease_token=?, lease_until=?, updated_at=?
+                        WHERE status='pending' AND message_key IN ({placeholders})
+                        """,
+                        (token, instant + lease_seconds, instant, *keys),
+                    )
+                self._connection.commit()
+            except Exception:
+                self._connection.rollback()
+                raise
             if not rows:
                 return []
-            keys = [row["message_key"] for row in rows]
-            placeholders = ",".join("?" for _ in keys)
-            self._connection.execute(
-                f"""
-                UPDATE message_queue
-                SET lease_token=?, lease_until=?, updated_at=?
-                WHERE status='pending' AND message_key IN ({placeholders})
-                """,
-                (token, instant + lease_seconds, instant, *keys),
-            )
         return [
             QueuedMessage(
                 message=MessageRecord.model_validate(json.loads(row["payload_json"])),
@@ -204,7 +213,7 @@ class SQLiteMessageQueue:
                 return None
             attempts = row["attempt_count"] + 1
             state = "failed" if attempts >= max_attempts else "pending"
-            delay = min(base_delay_seconds * (2 ** (attempts - 1)), max_delay_seconds)
+            delay = min(base_delay_seconds * (2 ** min(attempts - 1, 30)), max_delay_seconds)
             self._connection.execute(
                 """
                 UPDATE message_queue
