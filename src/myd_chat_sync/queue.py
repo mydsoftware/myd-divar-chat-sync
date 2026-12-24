@@ -9,9 +9,9 @@ import json
 import sqlite3
 import threading
 import uuid
+from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from collections.abc import Iterable
 from pathlib import Path
 
 from .models import MessageRecord, SyncBatch
