@@ -15,3 +15,4 @@ htmlcov/
 secrets/
 credentials*.json
 token*.json
+\n# Local Divar snapshots and generated sync payloads (may contain personal data)\npage-structure*.json\nconversation-*.json\nconversation_ids.json\nsync-batch*.json\n
