@@ -60,7 +60,7 @@ python -m pip install -e ".[dev]"
 python -m pytest
 ```
 
-## وضعیت فازها
+## راه‌اندازی Google Sheets\n\nراهنمای کامل انتشار Gateway و تنظیم Script Properties در [docs/GOOGLE_SHEETS_SETUP.md](docs/GOOGLE_SHEETS_SETUP.md) قرار دارد.\n\n## وضعیت فازها
 
 1. [x] ایجاد مخزن و اسکلت اولیه
 2. [x] هسته مدل داده و دروازه مرکزی اتمیک (نسخه اولیه)
