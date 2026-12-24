@@ -32,4 +32,4 @@ jobs:
       - name: Run test suite
         run: python -m pytest
       - name: Lint shared queue and its tests
-        run: python -m ruff check src/myd_chat_sync/queue.py tests/test_queue.py
+        run: python -m ruff check src/myd_chat_sync/queue.py src/myd_chat_sync/collectors/windows.py src/myd_chat_sync/cli.py tests/test_queue.py tests/test_windows_collector.py
