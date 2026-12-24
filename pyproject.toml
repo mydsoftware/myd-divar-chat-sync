@@ -18,6 +18,7 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest>=8,<9", "pytest-cov>=5,<7", "ruff>=0.5,<1"]
+windows = ["playwright>=1.48,<2"]
 
 [project.scripts]
 myd-chat-sync = "myd_chat_sync.cli:main"
