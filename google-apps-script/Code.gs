@@ -1,7 +1,7 @@
 /**
  * MYD Divar Chat Sync — atomic Google Sheets ingestion gateway.
- * Deploy as Web App. Store SYNC_TOKEN in Script Properties.
- * Execute as spreadsheet owner; restrict deployment access as tightly as possible.
+ * Bind this script to the target spreadsheet.
+ * Store SYNC_TOKEN in Script Properties; deploy as a Web App.
  */
 const SHEETS = {
   Chats: ["chat_id", "ad_id", "contact_name", "last_message_at", "metadata_json", "updated_at"],
@@ -12,14 +12,21 @@ const SHEETS = {
 };
 
 function doPost(e) {
+  let body;
+  try {
+    body = JSON.parse((e && e.postData && e.postData.contents) || "{}");
+  } catch (_) {
+    return json_({ok:false, error:"invalid_json"});
+  }
+
+  const expected = PropertiesService.getScriptProperties().getProperty("SYNC_TOKEN");
+  if (!expected || !constantTimeEqual_(expected, String(body.auth_token || ""))) {
+    return json_({ok:false, error:"unauthorized"});
+  }
+
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(25000)) return json_({ok:false, error:"gateway_busy"});
   try {
-    const token = PropertiesService.getScriptProperties().getProperty("SYNC_TOKEN");
-    const auth = (e && e.parameter && e.parameter.token) || bearer_(e);
-    if (!token || !constantTimeEqual_(token, auth)) return json_({ok:false, error:"unauthorized"});
-
-    const body = JSON.parse((e.postData && e.postData.contents) || "{}");
     if (body.schema_version !== 1 || !body.run_id || !body.source) {
       return json_({ok:false, error:"invalid_payload"});
     }
@@ -52,8 +59,7 @@ function doPost(e) {
     }
 
     upsertChats_(ss.getSheetByName("Chats"), body.chats || [], now);
-    const log = ss.getSheetByName("SyncLog");
-    log.appendRow([body.run_id, body.source, body.started_at || "", now,
+    ss.getSheetByName("SyncLog").appendRow([body.run_id, body.source, body.started_at || "", now,
       (body.chats || []).length, incoming.length, rows.length, "success"]);
     return json_({ok:true, run_id:body.run_id, messages_received:incoming.length, messages_inserted:rows.length});
   } catch (err) {
@@ -87,17 +93,13 @@ function upsertChats_(sheet, chats, now) {
   });
 }
 
-function bearer_(e) {
-  // Apps Script Web Apps do not consistently expose arbitrary Authorization headers.
-  // Use ?token=... only over HTTPS; consider a dedicated proxy if URL leakage is unacceptable.
-  return (e && e.parameter && e.parameter.token) || "";
-}
 function constantTimeEqual_(a, b) {
   if (!a || !b || a.length !== b.length) return false;
   let diff = 0;
   for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
   return diff === 0;
 }
+
 function json_(obj) {
   return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
 }
