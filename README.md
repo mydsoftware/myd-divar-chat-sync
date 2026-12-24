@@ -1,6 +1,6 @@
 # MYD Divar Chat Sync
 
-ابزار آرشیو و همگام‌سازی افزایشی گفتگوهای حساب دیوار با یک Google Spreadsheet؛ با اجرای مستقیم روی Windows و Android/Termux.
+ابزار آرشیو و همگام‌سازی افزایشی گفتگوهای حساب دیوار با یک Google Spreadsheet؛ با هسته مشترک و کلاینت‌های مستقل Windows و Android Native.
 
 > وضعیت: هسته مشترک داده، کشف شناسه گفتگوها از snapshot صفحه /chat و واردسازی پیام‌ها از snapshot DOM آماده است. پیمایش خودکار همه گفتگوها و Collector تمام‌خودکار هنوز تکمیل نشده است.
 
@@ -56,7 +56,26 @@ myd-chat-sync import-dom --snapshot .\conversation-messages.json --output .\sync
 
 ارسال مجدد یک batch، پیام‌هایی را که `message_key` آن‌ها قبلاً در Sheet وجود دارد دوباره درج نمی‌کند.
 
-## Android / Termux
+
+## Windows Auto Collector
+
+راهنمای نصب، ساخت Profile، جمع‌آوری یک‌باره و اجرای دوره‌ای در [docs/WINDOWS_AUTO_COLLECTOR.md](docs/WINDOWS_AUTO_COLLECTOR.md) قرار دارد. نصب وابستگی:
+
+```powershell
+python -m pip install -e ".[windows,dev]"
+python -m playwright install chromium
+myd-chat-sync profiles --create personal
+myd-chat-sync collect-windows --profile personal --max-chats 10
+```
+
+برای ارسال صف به Google Sheets، پس از تنظیم OAuth و Spreadsheet، فرمان را با `--sync` اجرا کنید. این گزینه فقط روی دستگاه تعیین‌شده به‌عنوان writer فعال شود.
+
+## Android Native
+
+نسخه Android Native در فاز مستقل Kotlin/WebView پیاده‌سازی خواهد شد؛ روش Termux در معماری هدف نهایی نیست.
+
+<!-- legacy Termux setup retained below for historical reference until Android Native release -->
+## Android / Termux (Legacy)
 
 ```bash
 pkg update
