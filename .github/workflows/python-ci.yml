@@ -31,3 +31,5 @@ jobs:
         run: python -m pip install -e ".[dev]"
       - name: Run test suite
         run: python -m pytest
+      - name: Lint shared queue and its tests
+        run: python -m ruff check src/myd_chat_sync/queue.py tests/test_queue.py
