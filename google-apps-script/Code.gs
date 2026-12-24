@@ -18,12 +18,10 @@ function doPost(e) {
   } catch (_) {
     return json_({ok:false, error:"invalid_json"});
   }
-
   const expected = PropertiesService.getScriptProperties().getProperty("SYNC_TOKEN");
   if (!expected || !constantTimeEqual_(expected, String(body.auth_token || ""))) {
     return json_({ok:false, error:"unauthorized"});
   }
-
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(25000)) return json_({ok:false, error:"gateway_busy"});
   try {
@@ -33,32 +31,46 @@ function doPost(e) {
     const spreadsheetId = PropertiesService.getScriptProperties().getProperty("SPREADSHEET_ID");
     if (!spreadsheetId) return json_({ok:false, error:"spreadsheet_id_not_configured"});
     const ss = SpreadsheetApp.openById(spreadsheetId);
-
     Object.keys(SHEETS).forEach(name => ensureSheet_(ss, name, SHEETS[name]));
+
     const messageSheet = ss.getSheetByName("Messages");
     const existing = new Set();
     const last = messageSheet.getLastRow();
     if (last > 1) {
-      messageSheet.getRange(2, 1, last - 1, 1).getValues().forEach(row => existing.add(String(row[0])));
+      messageSheet.getRange(2, 1, last - 1, 1).getValues()
+        .forEach(row => existing.add(String(row[0])));
     }
 
     const now = new Date().toISOString();
     const incoming = Array.isArray(body.messages) ? body.messages : [];
+    const headers = messageSheet.getRange(1, 1, 1, messageSheet.getLastColumn())
+      .getValues()[0].map(value => String(value));
     const rows = [];
-    incoming.forEach(m => {
-      if (!m || !m.message_key || !m.chat_id || !m.timestamp) return;
+    for (let i = 0; i < incoming.length; i++) {
+      const m = incoming[i];
+      if (!m || !m.message_key || !m.chat_id || !m.timestamp) {
+        return json_({ok:false, error:"invalid_message", index:i});
+      }
       const key = String(m.message_key);
-      if (existing.has(key)) return;
+      if (existing.has(key)) continue;
       existing.add(key);
-      rows.push([key, m.chat_id, m.message_id || "", m.ad_id || "", m.sender_id || "",
-        m.sender_name || "", m.direction || "", m.text || "", m.timestamp,
-        m.attachment || "", m.identity_quality || "native", now]);
-    });
+      const values = {
+        message_key:key, chat_id:m.chat_id, message_id:m.message_id || "",
+        ad_id:m.ad_id || "", sender_id:m.sender_id || "", sender_name:m.sender_name || "",
+        direction:m.direction || "", text:m.text || "", timestamp:m.timestamp,
+        attachment:m.attachment || "", identity_quality:m.identity_quality || "native",
+        first_seen_at:now, display_time:m.display_time || "",
+        timestamp_quality:m.timestamp_quality || "unknown"
+      };
+      rows.push(headers.map(header =>
+        Object.prototype.hasOwnProperty.call(values, header) ? values[header] : ""
+      ));
+    }
     if (rows.length) {
-      messageSheet.getRange(messageSheet.getLastRow() + 1, 1, rows.length, rows[0].length).setValues(rows);
+      messageSheet.getRange(messageSheet.getLastRow() + 1, 1, rows.length, headers.length)
+        .setValues(rows);
       SpreadsheetApp.flush();
     }
-
     upsertChats_(ss.getSheetByName("Chats"), body.chats || [], now);
     ss.getSheetByName("SyncLog").appendRow([body.run_id, body.source, body.started_at || "", now,
       (body.chats || []).length, incoming.length, rows.length, "success"]);
@@ -70,17 +82,30 @@ function doPost(e) {
   }
 }
 
+/** Append newly introduced headers without moving existing columns or data. */
 function ensureSheet_(ss, name, headers) {
   let sh = ss.getSheetByName(name);
   if (!sh) sh = ss.insertSheet(name);
-  if (sh.getLastRow() === 0) sh.getRange(1, 1, 1, headers.length).setValues([headers]);
+  const lastColumn = sh.getLastColumn();
+  if (sh.getLastRow() === 0 || lastColumn === 0) {
+    sh.getRange(1, 1, 1, headers.length).setValues([headers]);
+    return;
+  }
+  const current = sh.getRange(1, 1, 1, lastColumn).getValues()[0].map(value => String(value));
+  headers.forEach(header => {
+    if (current.indexOf(header) === -1) {
+      current.push(header);
+      sh.getRange(1, current.length).setValue(header);
+    }
+  });
 }
 
 function upsertChats_(sheet, chats, now) {
   if (!chats.length) return;
   const last = sheet.getLastRow();
   const ids = new Map();
-  if (last > 1) sheet.getRange(2, 1, last - 1, 1).getValues().forEach((r, i) => ids.set(String(r[0]), i + 2));
+  if (last > 1) sheet.getRange(2, 1, last - 1, 1).getValues()
+    .forEach((r, i) => ids.set(String(r[0]), i + 2));
   chats.forEach(c => {
     if (!c || !c.chat_id) return;
     const existingRow = ids.get(String(c.chat_id));
@@ -105,7 +130,6 @@ function constantTimeEqual_(a, b) {
   for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
   return diff === 0;
 }
-
 function json_(obj) {
   return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
 }
