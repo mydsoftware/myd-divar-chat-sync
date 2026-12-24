@@ -18,18 +18,21 @@ class SheetsGateway:
             raise GatewayError("MYD_SYNC_ENDPOINT و MYD_SYNC_TOKEN باید تنظیم شوند.")
 
     def push(self, batch: SyncBatch) -> dict:
+        payload = batch.model_dump(mode="json")
+        # Apps Script Web Apps do not reliably expose Authorization headers.
+        # Send the secret in the HTTPS POST body, never in the URL or logs.
+        payload["auth_token"] = self.token
         try:
             response = httpx.post(
                 self.endpoint,
-                json=batch.model_dump(mode="json"),
-                headers={"Authorization": f"Bearer {self.token}"},
+                json=payload,
                 timeout=60.0,
                 follow_redirects=True,
             )
             response.raise_for_status()
-            payload = response.json()
+            result = response.json()
         except (httpx.HTTPError, ValueError) as exc:
             raise GatewayError(f"ارسال به دروازه Google Sheets ناموفق بود: {exc}") from exc
-        if payload.get("ok") is not True:
-            raise GatewayError(payload.get("error", "پاسخ نامعتبر از دروازه"))
-        return payload
+        if result.get("ok") is not True:
+            raise GatewayError(result.get("error", "پاسخ نامعتبر از دروازه"))
+        return result
