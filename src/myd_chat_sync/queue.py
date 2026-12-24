@@ -38,11 +38,12 @@ class SQLiteMessageQueue:
     """
 
     def __init__(self, database: str | Path, *, busy_timeout_ms: int = 5000):
-        self.database = str(database)
+        self.database = (
+            ":memory:" if str(database) == ":memory:"
+            else str(Path(database).expanduser())
+        )
         if self.database != ":memory:":
-            Path(self.database).expanduser().resolve().parent.mkdir(
-                parents=True, exist_ok=True
-            )
+            Path(self.database).resolve().parent.mkdir(parents=True, exist_ok=True)
         self._lock = threading.RLock()
         self._connection = sqlite3.connect(
             self.database, timeout=busy_timeout_ms / 1000,
@@ -178,8 +179,9 @@ class SQLiteMessageQueue:
                 SET status='synced', synced_at=?, updated_at=?,
                     lease_token=NULL, lease_until=NULL, last_error=NULL
                 WHERE message_key=? AND status='pending' AND lease_token=?
+                  AND lease_until > ?
                 """,
-                (instant, instant, message_key, lease_token),
+                (instant, instant, message_key, lease_token, instant),
             )
             return cursor.rowcount == 1
 
@@ -206,8 +208,9 @@ class SQLiteMessageQueue:
                 """
                 SELECT attempt_count FROM message_queue
                 WHERE message_key=? AND status='pending' AND lease_token=?
+                  AND lease_until > ?
                 """,
-                (message_key, lease_token),
+                (message_key, lease_token, instant),
             ).fetchone()
             if row is None:
                 return None
