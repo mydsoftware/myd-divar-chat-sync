@@ -97,7 +97,7 @@ def main() -> int:
                 print(f"Profile ساخته شد: {path}")
             else:
                 profiles_found = list_profiles()
-                print("\\n".join(profiles_found) if profiles_found else "هنوز Profile ساخته نشده است.")
+                print("\n".join(profiles_found) if profiles_found else "هنوز Profile ساخته نشده است.")
         except ValueError as exc:
             print(str(exc), file=sys.stderr)
             return 2
@@ -124,15 +124,18 @@ def main() -> int:
                     pending = []
                     try:
                         with SQLiteMessageQueue(args.database) as queue:
-                            pending = queue.claim_pending(limit=500, lease_seconds=300)
-                            if pending:
+                            sheets = GoogleSheetsClient()
+                            while True:
+                                pending = queue.claim_pending(limit=500, lease_seconds=300)
+                                if not pending:
+                                    break
                                 delivery = SyncBatch(
                                     source="windows_playwright",
                                     run_id=batch.run_id,
                                     chats=batch.chats,
                                     messages=[item.message for item in pending],
                                 )
-                                result = GoogleSheetsClient().push(delivery)
+                                result = sheets.push(delivery)
                                 for item in pending:
                                     if not queue.mark_synced(item.message.message_key, item.lease_token):
                                         raise GoogleSheetsError(
