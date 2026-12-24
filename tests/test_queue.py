@@ -29,7 +29,7 @@ def test_claim_lease_and_mark_synced():
         claimed = queue.claim_pending(now=100)
         assert len(claimed) == 1
         assert queue.claim_pending(now=101) == []
-        assert queue.mark_synced("m-1", "wrong-token") is False
+        assert queue.mark_synced("m-1", "wrong-token", now=102) is False
         assert queue.mark_synced("m-1", claimed[0].lease_token, now=102)
         assert queue.counts()["synced"] == 1
 
@@ -84,3 +84,11 @@ def test_two_connections_cannot_claim_same_message(tmp_path):
     finally:
         first_queue.close()
         second_queue.close()
+
+
+def test_expired_lease_is_rejected_even_before_reclaim():
+    with SQLiteMessageQueue(":memory:") as queue:
+        queue.enqueue([message()])
+        claimed = queue.claim_pending(now=100, lease_seconds=5)[0]
+        assert queue.mark_synced("m-1", claimed.lease_token, now=106) is False
+        assert queue.mark_failed("m-1", claimed.lease_token, "late", now=106) is None
