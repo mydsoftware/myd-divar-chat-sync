@@ -25,10 +25,10 @@ def test_dom_snapshot_maps_messages_and_direction():
     assert batch.messages[0].identity_quality == "fallback_dom"
 
 
-def test_dom_snapshot_keys_are_stable_across_capture_runs():
+def test_dom_snapshot_keys_are_stable_across_capture_runs_and_dates():
     first = dom_snapshot_to_batch(sample_payload(), run_id="one")
     second_payload = sample_payload()
-    second_payload["captured_at"] = "2026-12-24T09:10:00Z"
+    second_payload["captured_at"] = "2027-01-03T09:10:00Z"
     second = dom_snapshot_to_batch(second_payload, run_id="two")
     assert [m.message_key for m in first.messages] == [m.message_key for m in second.messages]
 
