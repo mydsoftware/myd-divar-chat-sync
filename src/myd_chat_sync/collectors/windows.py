@@ -262,6 +262,7 @@ class WindowsDivarCollector:
 
     def collect_once(self) -> tuple[SyncBatch, dict[str, int]]:
         try:
+            from playwright.sync_api import Error as PlaywrightError
             from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
             from playwright.sync_api import sync_playwright
         except ImportError as exc:
@@ -271,33 +272,38 @@ class WindowsDivarCollector:
 
         all_chats = []
         all_messages = []
-        with sync_playwright() as playwright:
-            browser_type = playwright.chromium
-            context = browser_type.launch_persistent_context(
-                user_data_dir=str(self.profile_dir),
-                headless=self.headless,
-                viewport={"width": 1440, "height": 1000},
-                locale="fa-IR",
-                args=["--disable-blink-features=AutomationControlled"],
-            )
-            try:
-                page = context.pages[0] if context.pages else context.new_page()
-                self._wait_for_login(page)
-                conversations = self._scan_inbox(page)
-                if not conversations:
-                    raise BrowserCollectorError(
-                        "گفتگویی در DOM قابل مشاهده نبود؛ نشست، صفحه /chat و ساختار رابط را بررسی کنید."
-                    )
-                for conversation in conversations:
-                    try:
-                        batch = self._collect_conversation(page, conversation)
-                    except PlaywrightTimeoutError:
-                        continue
-                    all_chats.extend(batch.chats)
-                    all_messages.extend(batch.messages)
-            finally:
-                context.close()
-
+        try:
+            with sync_playwright() as playwright:
+                browser_type = playwright.chromium
+                context = browser_type.launch_persistent_context(
+                    user_data_dir=str(self.profile_dir),
+                    headless=self.headless,
+                    viewport={"width": 1440, "height": 1000},
+                    locale="fa-IR",
+                    args=["--disable-blink-features=AutomationControlled"],
+                )
+                try:
+                    page = context.pages[0] if context.pages else context.new_page()
+                    self._wait_for_login(page)
+                    conversations = self._scan_inbox(page)
+                    if not conversations:
+                        raise BrowserCollectorError(
+                            "گفتگویی در DOM قابل مشاهده نبود؛ نشست، صفحه /chat و ساختار رابط را بررسی کنید."
+                        )
+                    for conversation in conversations:
+                        try:
+                            batch = self._collect_conversation(page, conversation)
+                        except PlaywrightTimeoutError:
+                            continue
+                        all_chats.extend(batch.chats)
+                        all_messages.extend(batch.messages)
+                finally:
+                    context.close()
+    
+        except PlaywrightError as exc:
+            raise BrowserCollectorError(
+                f"خطای مرورگر Playwright: {type(exc).__name__}"
+            ) from exc
         result = SyncBatch(
             source="windows_playwright",
             run_id=f"windows-{int(time.time())}",
