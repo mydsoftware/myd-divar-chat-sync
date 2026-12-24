@@ -60,6 +60,10 @@ python -m pip install -e ".[dev]"
 python -m pytest
 ```
 
+## اتصال رسمی به گفتگوهای دیوار
+
+یافته‌های API رسمی، مجوزهای موردنیاز، محدودیت فهرست گفتگوها و طرح Backfill/Webhook در [docs/DIVAR_API_FINDINGS.md](docs/DIVAR_API_FINDINGS.md) مستند شده است. کلاینت فقط‌خواندنی Kenar و تبدیل پاسخ گفتگو به قرارداد مشترک در هسته اضافه شده‌اند؛ دریافت زنده هنوز به مجوزهای واقعی و کشف شناسه گفتگوها نیاز دارد.
+
 ## راه‌اندازی Google Sheets\n\nراهنمای کامل انتشار Gateway و تنظیم Script Properties در [docs/GOOGLE_SHEETS_SETUP.md](docs/GOOGLE_SHEETS_SETUP.md) قرار دارد.\n\n## وضعیت فازها
 
 1. [x] ایجاد مخزن و اسکلت اولیه
