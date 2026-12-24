@@ -1,9 +1,10 @@
 from datetime import datetime, timezone
+
 import httpx
 import pytest
 
 from myd_chat_sync.gateway import GatewayError, SheetsGateway
-from myd_chat_sync.models import SyncBatch, MessageRecord
+from myd_chat_sync.models import MessageRecord, SyncBatch
 
 
 def test_gateway_sends_secret_in_body_not_url_or_headers(monkeypatch):
