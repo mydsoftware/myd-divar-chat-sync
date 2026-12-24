@@ -4,19 +4,24 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import sqlite3
 import sys
 import time
 
 from dotenv import load_dotenv
 
+from myd_chat_sync.collectors.windows import (
+    DEFAULT_DB,
+    BrowserCollectorError,
+    WindowsDivarCollector,
+    create_profile,
+    list_profiles,
+)
 from myd_chat_sync.divar_dom import dom_snapshot_to_batch
 from myd_chat_sync.divar_snapshot import extract_conversations, load_snapshot, write_manifest
 from myd_chat_sync.google_sheets import GoogleSheetsClient, GoogleSheetsError
 from myd_chat_sync.models import SyncBatch
 from myd_chat_sync.queue import SQLiteMessageQueue
-from myd_chat_sync.collectors.windows import (
-    DEFAULT_DB, WindowsDivarCollector, create_profile, list_profiles,
-)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -142,14 +147,14 @@ def main() -> int:
                                             "ثبت synced به‌دلیل انقضای lease انجام نشد."
                                         )
                                 print("Google Sheets: " + json.dumps(result, ensure_ascii=False))
-                    except Exception as exc:
+                    except (GoogleSheetsError, sqlite3.Error, OSError, ValueError) as exc:
                         print(f"خطای Sync صف: {exc}", file=sys.stderr)
                         try:
                             with SQLiteMessageQueue(args.database) as queue:
                                 for item in pending:
                                     queue.mark_failed(item.message.message_key, item.lease_token, str(exc))
-                        except Exception:
-                            pass
+                        except sqlite3.Error as queue_exc:
+                            print(f"خطا در ثبت وضعیت Retry صف: {queue_exc}", file=sys.stderr)
                         if not args.watch:
                             return 2
                 if not args.watch:
@@ -157,7 +162,7 @@ def main() -> int:
                 time.sleep(args.interval)
         except KeyboardInterrupt:
             print("اجرای دوره‌ای متوقف شد.")
-        except Exception as exc:
+        except (BrowserCollectorError, GoogleSheetsError, sqlite3.Error, OSError, ValueError, ImportError) as exc:
             print(f"جمع‌آوری ناموفق بود: {exc}", file=sys.stderr)
             return 2
         return 0
