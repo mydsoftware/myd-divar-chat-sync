@@ -1,5 +1,6 @@
 """Collector interface shared by all runtime environments."""
 from abc import ABC, abstractmethod
+
 from myd_chat_sync.models import SyncBatch
 
 
