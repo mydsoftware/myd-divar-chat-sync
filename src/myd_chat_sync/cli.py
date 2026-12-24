@@ -121,6 +121,7 @@ def main() -> int:
                 batch, stats = collector.collect_once()
                 print(json.dumps(stats, ensure_ascii=False))
                 if args.sync:
+                    pending = []
                     try:
                         with SQLiteMessageQueue(args.database) as queue:
                             pending = queue.claim_pending(limit=500, lease_seconds=300)
@@ -142,7 +143,7 @@ def main() -> int:
                         print(f"خطای Sync صف: {exc}", file=sys.stderr)
                         try:
                             with SQLiteMessageQueue(args.database) as queue:
-                                for item in pending if "pending" in locals() else []:
+                                for item in pending:
                                     queue.mark_failed(item.message.message_key, item.lease_token, str(exc))
                         except Exception:
                             pass
