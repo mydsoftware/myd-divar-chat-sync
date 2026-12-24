@@ -1,68 +1,101 @@
 # MYD Divar Chat Sync
 
-سامانه آرشیو و همگام‌سازی افزایشی گفتگوهای حساب دیوار با یک Google Sheets مرکزی؛ با سه محیط اجرای مستقل: Windows، Android/Termux و GitHub Actions.
+ابزار آرشیو و همگام‌سازی افزایشی گفتگوهای حساب دیوار با یک Google Spreadsheet؛ با هسته مشترک و کلاینت‌های مستقل Windows و Android Native.
 
-> وضعیت: هسته مشترک، Gateway مرکزی، کشف شناسه گفتگو و واردسازی خروجی پیام‌های DOM آماده‌اند. پیمایش خودکار همه گفتگوها و Collector تمام‌خودکار هنوز فعال نشده است.
+> وضعیت: هسته مشترک داده، کشف شناسه گفتگوها از snapshot صفحه /chat و واردسازی پیام‌ها از snapshot DOM آماده است. پیمایش خودکار همه گفتگوها و Collector تمام‌خودکار هنوز تکمیل نشده است.
 
-## معماری
+## معماری فعلی
+
 - **Shared Python Core:** مدل داده، نرمال‌سازی، اعتبارسنجی و dedup.
-- **Conversation Discovery:** استخراج شناسه گفتگوها از `controls[].href` در snapshot صفحه رسمی /chat.
-- **Collectors:** آداپتورهای مستقل برای Windows، Android/Termux و GitHub Actions.
-- **Google Apps Script Gateway:** دروازه مرکزی نوشتن در Sheets با Lock و dedup.
-- **GitHub Actions:** اجرای دستی و زمان‌بندی‌شده با Secrets مستقل.
-
-## کشف شناسه گفتگوها از snapshot
-
-پس از ورود به حساب دیوار، صفحه `https://divar.ir/chat` را باز کنید و گزارش ساختار صفحه را ذخیره کنید. برای پوشش چت‌های قدیمی‌تر، ناحیه فهرست گفتگوها را تا انتها پیمایش و گزارش را دوباره تهیه کنید.
-
-```bash
-python -m pip install -e .
-myd-chat-sync discover --snapshot page-structure.json --output conversation_ids.json
-```
-
-این فرمان فقط شناسه‌های گفتگو را استخراج می‌کند؛ پیام‌ها را دریافت یا به Google Sheets ارسال نمی‌کند. چت پستچی حذف می‌شود و شناسه‌های UUID و کوتاه پشتیبانی می‌شوند.\n\n## واردسازی پیام‌های استخراج‌شده از DOM\n\nدر صفحه یک گفتگوی بازشده، خروجی JSON ابزار Console که شامل `conversation_id`، `captured_at` و آرایه `messages` است را ذخیره کنید. سپس: \n\n```bash\nmyd-chat-sync import-dom --snapshot conversation-messages.json --output sync-batch.json\n```\n\nبرای ارسال همان batch به Google Sheets پس از تنظیم `MYD_SYNC_ENDPOINT` و `MYD_SYNC_TOKEN`: \n\n```bash\nmyd-chat-sync import-dom --snapshot conversation-messages.json --push\n```\n\nفرمان ابتدا فایل SyncBatch را می‌سازد و فقط در صورت تعیین `--push` آن را ارسال می‌کند. فیلد `time` در DOM فقط ساعت نمایشی است و تاریخ/منطقه زمانی ندارد؛ بنابراین `timestamp` در قرارداد برابر زمان ثبت snapshot است و این موضوع با `timestamp_quality=observed_at` مشخص می‌شود. ساعت اصلی دیوار جداگانه در ستون `display_time` ذخیره می‌شود. شناسه‌های DOM مانند `index` و `cache_index` شناسه پیام محسوب نمی‌شوند. کلید fallback از گفتگو، فرستنده، متن، ساعت نمایشی، تاریخ capture و شمارنده پیام‌های کاملاً مشابه ساخته می‌شود؛ در نبود شناسه native تضمین یکتایی مطلق ممکن نیست.
+- **DOM Importer:** تبدیل snapshot پیام‌های صفحه گفتگو به SyncBatch.
+- **Direct Google Sheets API:** اتصال مستقیم هر دستگاه با OAuth 2.0؛ بدون Apps Script، سرور واسط یا GitHub Actions.
+- **Local OAuth credentials:** هر دستگاه فایل token محلی خودش را دارد؛ فایل‌ها نباید وارد Git شوند.
 
 ## نصب Windows
 
 ```powershell
-py -3.11 -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install -e ".[dev]"
-```
-
-## نصب Android / Termux
-
-```bash
-pkg update
-pkg install python git
 git clone https://github.com/mydsoftware/myd-divar-chat-sync.git
 cd myd-divar-chat-sync
-python -m venv .venv
-. .venv/bin/activate
-python -m pip install -e ".[dev]"
+py -3.11 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -e ".[windows,dev]"
+python -m playwright install chromium
 ```
 
-## پیکربندی Gateway
+## راه‌اندازی Google API (یک‌بار)
 
-- `MYD_SYNC_ENDPOINT`: آدرس Web App مربوط به Google Apps Script.
-- `MYD_SYNC_TOKEN`: توکن تصادفی مشترک Gateway.
-- `DIVAR_API_KEY` و `DIVAR_ACCESS_TOKEN`: فقط در صورت داشتن مجوزهای رسمی Kenar.
+1. در Google Cloud Console یک Project بسازید.
+2. Google Sheets API را برای پروژه فعال کنید.
+3. OAuth consent screen را پیکربندی کنید و حساب Google مالک Sheet را در Test users اضافه کنید.
+4. یک OAuth Client ID از نوع **Desktop app** بسازید.
+5. فایل JSON دانلودشده را در ریشه پروژه با نام `credentials.json` قرار دهید.
+6. شناسه Spreadsheet را از URL بردارید؛ قسمت بین `/d/` و `/edit`.
 
-فایل `.env` و اطلاعات نشست/توکن را در Git commit نکنید.
+در PowerShell:
 
-## قرارداد داده و dedup
+```powershell
+$env:MYD_GOOGLE_SPREADSHEET_ID = "YOUR_SPREADSHEET_ID"
+myd-chat-sync sheets-auth
+myd-chat-sync sheets-check
+```
 
-شناسه native پیام اولویت دارد. در نبود آن، کلید deterministic ساخته می‌شود که تضمین یکتایی مطلق ندارد. پیام‌های قدیمی در Sheet حذف نمی‌شوند و درج مجدد با `message_key` کنترل می‌شود.
+در نخستین اجرا مرورگر برای تأیید دسترسی باز می‌شود. فایل `token.json` به‌صورت محلی ایجاد می‌شود و Refresh Token را نگه می‌دارد. `credentials.json` و `token.json` محرمانه‌اند و نباید commit یا برای دیگران ارسال شوند.
 
-## وضعیت فازها
+## اجرای واردسازی و همگام‌سازی
 
-1. [x] اسکلت و هسته داده
-2. [x] Gateway مرکزی با dedup
-3. [x] کشف شناسه از ساختار واقعی صفحه /chat
-4. [ ] پیمایش کامل فهرست و تأیید تعداد کل گفتگوها
-5. [x] واردسازی پیام‌ها از خروجی DOM و تبدیل به قرارداد مشترک SyncBatch
-6. [ ] راه‌اندازی واقعی Google Sheets
-7. [ ] تکمیل و آزمون مستقل Windows، Android/Termux و GitHub Actions
+ابتدا فقط SyncBatch را بسازید:
 
-جزئیات API و محدودیت‌ها: [docs/DIVAR_API_FINDINGS.md](docs/DIVAR_API_FINDINGS.md)
-راهنمای Gateway: [docs/GOOGLE_SHEETS_SETUP.md](docs/GOOGLE_SHEETS_SETUP.md)
+```powershell
+myd-chat-sync import-dom --snapshot .\conversation-messages.json --output .\sync-batch.json
+```
+
+بعد از موفقیت `sheets-check`، ارسال مستقیم را اجرا کنید:
+
+```powershell
+myd-chat-sync import-dom --snapshot .\conversation-messages.json --output .\sync-batch.json --push
+```
+
+ارسال مجدد یک batch، پیام‌هایی را که `message_key` آن‌ها قبلاً در Sheet وجود دارد دوباره درج نمی‌کند.
+
+
+## Windows Auto Collector
+
+راهنمای نصب، ساخت Profile، جمع‌آوری یک‌باره و اجرای دوره‌ای در [docs/WINDOWS_AUTO_COLLECTOR.md](docs/WINDOWS_AUTO_COLLECTOR.md) قرار دارد. نصب وابستگی:
+
+```powershell
+python -m pip install -e ".[windows,dev]"
+python -m playwright install chromium
+myd-chat-sync profiles --create personal
+myd-chat-sync collect-windows --profile personal --max-chats 10
+```
+
+برای ارسال صف به Google Sheets، پس از تنظیم OAuth و Spreadsheet، فرمان را با `--sync` اجرا کنید. این گزینه فقط روی دستگاه تعیین‌شده به‌عنوان writer فعال شود.
+
+## Android Native
+
+نسخه Android Native در فاز مستقل Kotlin/WebView پیاده‌سازی خواهد شد؛ روش Termux در معماری هدف نهایی نیست.
+
+## متغیرهای محیطی
+
+| متغیر | کاربرد |
+|---|---|
+| `MYD_GOOGLE_SPREADSHEET_ID` | شناسه فایل Google Spreadsheet |
+| `MYD_GOOGLE_CLIENT_SECRETS` | مسیر OAuth client JSON؛ پیش‌فرض `credentials.json` |
+| `MYD_GOOGLE_TOKEN` | مسیر توکن محلی؛ پیش‌فرض `token.json` |
+| `MYD_GOOGLE_OPEN_BROWSER` | بازکردن خودکار مرورگر؛ پیش‌فرض در Windows روشن |
+
+## قرارداد داده و محدودیت هم‌زمانی
+
+- ستون‌های جدید به انتهای Header اضافه می‌شوند؛ ستون‌های قبلی جابه‌جا نمی‌شوند.
+- پیام قدیمی حذف نمی‌شود.
+- Dedup بر اساس `message_key` است.
+- نوشتن پیام‌ها، به‌روزرسانی گفتگوها و SyncLog از طریق یک درخواست values.batchUpdate انجام می‌شود.
+- Google Sheets قید یکتایی و تراکنش شرطی برای `message_key` ندارد. بنابراین در این معماری مستقیم، فقط **یک دستگاه/فرآیند باید هم‌زمان نویسنده باشد**. اجرای هم‌زمان چند Writer ممکن است در فاصله خواندن و نوشتن باعث race و درج تکراری شود.
+- شیت‌های Ads و Contacts فعلاً ایجاد می‌شوند، اما منطق استخراج و upsert مستقل آن‌ها در این نسخه فعال نیست.
+
+## وضعیت Collector
+
+Windows Auto Collector نسخه اولیه دارد؛ با این حال پوشش کامل فهرست مجازی و تاریخچه پیام‌ها باید روی حساب واقعی و ساختار فعلی دیوار اعتبارسنجی شود. اتصال مستقیم Sheets به‌تنهایی این قابلیت‌های جمع‌آوری را ایجاد نمی‌کند.
+
+جزئیات API رسمی دیوار: [docs/DIVAR_API_FINDINGS.md](docs/DIVAR_API_FINDINGS.md)
+راهنمای اتصال مستقیم: [docs/DIRECT_GOOGLE_SHEETS.md](docs/DIRECT_GOOGLE_SHEETS.md)
