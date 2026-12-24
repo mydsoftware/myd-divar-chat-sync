@@ -12,7 +12,7 @@ import uuid
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Iterable
+from collections.abc import Iterable
 
 from .models import MessageRecord, SyncBatch
 
@@ -272,7 +272,7 @@ class SQLiteMessageQueue:
         with self._lock:
             self._connection.close()
 
-    def __enter__(self) -> "SQLiteMessageQueue":
+    def __enter__(self):
         return self
 
     def __exit__(self, *_: object) -> None:
