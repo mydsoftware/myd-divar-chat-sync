@@ -10,7 +10,7 @@ from dotenv import load_dotenv
 
 from myd_chat_sync.divar_dom import dom_snapshot_to_batch
 from myd_chat_sync.divar_snapshot import extract_conversations, load_snapshot, write_manifest
-from myd_chat_sync.gateway import GatewayError, SheetsGateway
+from myd_chat_sync.google_sheets import GoogleSheetsClient, GoogleSheetsError
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -30,11 +30,31 @@ def build_parser() -> argparse.ArgumentParser:
     )
     import_dom.add_argument("--snapshot", required=True, help="مسیر JSON خروجی استخراج پیام")
     import_dom.add_argument("--output", default="sync-batch.json", help="مسیر فایل SyncBatch")
-    import_dom.add_argument("--source", default="divar_dom", help="شناسه محیط جمع‌آوری")
+    import_dom.add_argument("--source", default="windows", help="شناسه محیط جمع‌آوری")
     import_dom.add_argument(
         "--push",
         action="store_true",
-        help="ارسال batch به Google Sheets؛ نیازمند تنظیم MYD_SYNC_ENDPOINT و MYD_SYNC_TOKEN",
+        help="ارسال مستقیم به Google Sheets API با OAuth 2.0",
+    )
+
+    auth = subparsers.add_parser(
+        "sheets-auth",
+        help="دریافت مجوز OAuth برای اتصال مستقیم به Google Sheets",
+    )
+    auth.add_argument(
+        "--credentials",
+        default=os.getenv("MYD_GOOGLE_CLIENT_SECRETS", "credentials.json"),
+        help="مسیر فایل OAuth Desktop client",
+    )
+    auth.add_argument(
+        "--token",
+        default=os.getenv("MYD_GOOGLE_TOKEN", "token.json"),
+        help="مسیر ذخیره محلی OAuth token",
+    )
+
+    subparsers.add_parser(
+        "sheets-check",
+        help="بررسی دسترسی خواندن Spreadsheet بدون تغییر داده‌ها",
     )
 
     return parser
@@ -42,7 +62,8 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main() -> int:
     load_dotenv()
-    args = build_parser().parse_args()
+    parser = build_parser()
+    args = parser.parse_args()
 
     if args.command == "discover":
         try:
@@ -55,6 +76,28 @@ def main() -> int:
         print(f"فایل خروجی: {args.output}")
         return 0
 
+    if args.command == "sheets-auth":
+        try:
+            GoogleSheetsClient(
+                credentials_file=args.credentials,
+                token_file=args.token,
+            )
+        except GoogleSheetsError as exc:
+            print(str(exc), file=sys.stderr)
+            return 2
+        print(f"OAuth با موفقیت انجام شد. فایل توکن محلی: {args.token}")
+        print("این فایل را در Git یا فضای عمومی قرار ندهید.")
+        return 0
+
+    if args.command == "sheets-check":
+        try:
+            result = GoogleSheetsClient().check_access()
+        except GoogleSheetsError as exc:
+            print(str(exc), file=sys.stderr)
+            return 2
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+        return 0
+
     if args.command == "import-dom":
         try:
             payload = load_snapshot(args.snapshot)
@@ -64,28 +107,22 @@ def main() -> int:
                 output.write("\n")
             print(f"تعداد پیام‌های آماده‌شده: {len(batch.messages)}")
             print(f"فایل SyncBatch: {args.output}")
+
             if args.push:
-                result = SheetsGateway().push(batch)
+                result = GoogleSheetsClient().push(batch)
                 print(
-                    "ارسال موفق: "
+                    "ارسال مستقیم موفق: "
                     f"دریافتی={result.get('messages_received', 0)}، "
-                    f"ثبت‌شده={result.get('messages_inserted', 0)}"
+                    f"ثبت‌شده={result.get('messages_inserted', 0)}، "
+                    f"تکراری/ردشده={result.get('messages_skipped', 0)}"
                 )
-        except (ValueError, TypeError, OSError, GatewayError) as exc:
+        except (ValueError, TypeError, OSError, GoogleSheetsError) as exc:
             print(str(exc), file=sys.stderr)
             return 2
         return 0
 
-    collector = (os.getenv("MYD_COLLECTOR") or "none").strip().lower()
-    if collector == "none":
-        print(
-            "Collector زنده دیوار هنوز فعال نشده است؛ از discover یا import-dom استفاده کنید.",
-            file=sys.stderr,
-        )
-        return 2
-
-    print(f"Collector ناشناخته یا ثبت‌نشده: {collector}", file=sys.stderr)
-    return 2
+    parser.print_help()
+    return 0
 
 
 if __name__ == "__main__":
