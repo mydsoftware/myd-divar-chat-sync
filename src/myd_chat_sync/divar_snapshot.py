@@ -16,7 +16,7 @@ def extract_conversations(snapshot: dict[str, Any]) -> list[dict[str, str]]:
     candidates: list[dict[str, str]] = []
     controls = snapshot.get("controls") or []
     if not isinstance(controls, list):
-        raise ValueError("ساختار controls در snapshot معتبر نیست.")
+        raise TypeError("ساختار controls در snapshot معتبر نیست.")
 
     for control in controls:
         if not isinstance(control, dict):
@@ -54,7 +54,7 @@ def load_snapshot(path: str | Path) -> dict[str, Any]:
     except (OSError, json.JSONDecodeError) as exc:
         raise ValueError(f"خواندن snapshot ناموفق بود: {exc}") from exc
     if not isinstance(data, dict):
-        raise ValueError("ریشه فایل snapshot باید یک JSON object باشد.")
+        raise TypeError("ریشه فایل snapshot باید یک JSON object باشد.")
     return data
 
 
