@@ -148,6 +148,8 @@ class WindowsDivarCollector:
         )
 
     def _scan_inbox(self, page) -> list[dict[str, str]]:
+        from playwright.sync_api import Error as PlaywrightError
+
         found: dict[str, dict[str, str]] = {}
         for _ in range(self.inbox_scroll_rounds):
             anchors = page.locator("a[href*='/chat/']")
@@ -163,7 +165,7 @@ class WindowsDivarCollector:
                             "href": urljoin(DIVAR_ORIGIN, href),
                             "preview": " ".join((anchor.inner_text(timeout=1000) or "").split()),
                         })
-                except Exception:
+                except PlaywrightError:
                     continue
 
             moved = page.evaluate("""() => {
