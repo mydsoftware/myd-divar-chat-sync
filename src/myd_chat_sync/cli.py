@@ -15,7 +15,7 @@ from myd_chat_sync.google_sheets import GoogleSheetsClient, GoogleSheetsError
 from myd_chat_sync.models import SyncBatch
 from myd_chat_sync.queue import SQLiteMessageQueue
 from myd_chat_sync.collectors.windows import (
-    DEFAULT_DB, PROFILE_ROOT, WindowsDivarCollector, create_profile, list_profiles,
+    DEFAULT_DB, WindowsDivarCollector, create_profile, list_profiles,
 )
 
 
