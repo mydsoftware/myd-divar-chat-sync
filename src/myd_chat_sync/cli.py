@@ -5,12 +5,18 @@ import argparse
 import json
 import os
 import sys
+import time
 
 from dotenv import load_dotenv
 
 from myd_chat_sync.divar_dom import dom_snapshot_to_batch
 from myd_chat_sync.divar_snapshot import extract_conversations, load_snapshot, write_manifest
 from myd_chat_sync.google_sheets import GoogleSheetsClient, GoogleSheetsError
+from myd_chat_sync.models import SyncBatch
+from myd_chat_sync.queue import SQLiteMessageQueue
+from myd_chat_sync.collectors.windows import (
+    DEFAULT_DB, PROFILE_ROOT, WindowsDivarCollector, create_profile, list_profiles,
+)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -36,6 +42,25 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="ارسال مستقیم به Google Sheets API با OAuth 2.0",
     )
+
+    profiles = subparsers.add_parser(
+        "profiles", help="مدیریت پروفایل‌های مستقل مرورگر دیوار"
+    )
+    profiles.add_argument("--create", help="ساخت Profile جدید با این نام")
+
+    collect = subparsers.add_parser(
+        "collect-windows", help="جمع‌آوری خودکار گفتگوها و پیام‌ها در Windows"
+    )
+    collect.add_argument("--profile", required=True, help="نام Profile مستقل دیوار")
+    collect.add_argument("--database", default=str(DEFAULT_DB), help="مسیر SQLite outbox")
+    collect.add_argument("--max-chats", type=int, default=0, help="حداکثر گفتگو؛ صفر یعنی همه")
+    collect.add_argument("--inbox-scroll-rounds", type=int, default=100)
+    collect.add_argument("--history-scroll-rounds", type=int, default=80)
+    collect.add_argument("--login-timeout", type=int, default=300)
+    collect.add_argument("--headless", action="store_true")
+    collect.add_argument("--watch", action="store_true", help="اجرای دوره‌ای Collector")
+    collect.add_argument("--interval", type=int, default=60, help="فاصله اجرا بر حسب ثانیه")
+    collect.add_argument("--sync", action="store_true", help="ارسال صف به Google Sheets؛ فقط برای writer منتخب")
 
     auth = subparsers.add_parser(
         "sheets-auth",
@@ -64,6 +89,74 @@ def main() -> int:
     load_dotenv()
     parser = build_parser()
     args = parser.parse_args()
+
+    if args.command == "profiles":
+        try:
+            if args.create:
+                path = create_profile(args.create)
+                print(f"Profile ساخته شد: {path}")
+            else:
+                profiles_found = list_profiles()
+                print("\\n".join(profiles_found) if profiles_found else "هنوز Profile ساخته نشده است.")
+        except ValueError as exc:
+            print(str(exc), file=sys.stderr)
+            return 2
+        return 0
+
+    if args.command == "collect-windows":
+        if args.interval < 5 or args.login_timeout < 1:
+            print("interval باید حداقل ۵ ثانیه و login-timeout مثبت باشد.", file=sys.stderr)
+            return 2
+        try:
+            collector = WindowsDivarCollector(
+                args.profile,
+                database=args.database,
+                headless=args.headless,
+                login_timeout_seconds=args.login_timeout,
+                max_chats=args.max_chats,
+                inbox_scroll_rounds=args.inbox_scroll_rounds,
+                history_scroll_rounds=args.history_scroll_rounds,
+            )
+            while True:
+                batch, stats = collector.collect_once()
+                print(json.dumps(stats, ensure_ascii=False))
+                if args.sync:
+                    try:
+                        with SQLiteMessageQueue(args.database) as queue:
+                            pending = queue.claim_pending(limit=500, lease_seconds=300)
+                            if pending:
+                                delivery = SyncBatch(
+                                    source="windows_playwright",
+                                    run_id=batch.run_id,
+                                    chats=batch.chats,
+                                    messages=[item.message for item in pending],
+                                )
+                                result = GoogleSheetsClient().push(delivery)
+                                for item in pending:
+                                    if not queue.mark_synced(item.message.message_key, item.lease_token):
+                                        raise GoogleSheetsError(
+                                            "ثبت synced به‌دلیل انقضای lease انجام نشد."
+                                        )
+                                print("Google Sheets: " + json.dumps(result, ensure_ascii=False))
+                    except Exception as exc:
+                        print(f"خطای Sync صف: {exc}", file=sys.stderr)
+                        try:
+                            with SQLiteMessageQueue(args.database) as queue:
+                                for item in pending if "pending" in locals() else []:
+                                    queue.mark_failed(item.message.message_key, item.lease_token, str(exc))
+                        except Exception:
+                            pass
+                        if not args.watch:
+                            return 2
+                if not args.watch:
+                    break
+                time.sleep(args.interval)
+        except KeyboardInterrupt:
+            print("اجرای دوره‌ای متوقف شد.")
+        except Exception as exc:
+            print(f"جمع‌آوری ناموفق بود: {exc}", file=sys.stderr)
+            return 2
+        return 0
 
     if args.command == "discover":
         try:
