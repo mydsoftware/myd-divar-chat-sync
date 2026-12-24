@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+
 from myd_chat_sync.identity import make_message_key
 
 
