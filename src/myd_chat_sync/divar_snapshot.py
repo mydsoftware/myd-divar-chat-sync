@@ -14,7 +14,7 @@ def extract_conversations(snapshot: dict[str, Any]) -> list[dict[str, str]]:
     them as listing links, so this intentionally reads the captured controls list.
     """
     candidates: list[dict[str, str]] = []
-    controls = snapshot.get("controls") or []
+    controls = snapshot.get("controls", [])
     if not isinstance(controls, list):
         raise TypeError("ساختار controls در snapshot معتبر نیست.")
 
