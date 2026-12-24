@@ -357,6 +357,7 @@ class GoogleSheetsClient:
                         chat_index[str(row[chat_map["chat_id"]])] = (row_number, row)
 
                 chat_inserts = []
+                inserted_chat_positions = {}
                 for chat in chats:
                     chat_id = str(chat.get("chat_id") or "")
                     if not chat_id:
@@ -385,7 +386,11 @@ class GoogleSheetsClient:
                         if key in chat_map:
                             row[chat_map[key]] = value
 
-                    if old_entry:
+                    if old_entry and old_entry[0] == -1:
+                        # The same chat appeared more than once in this batch.
+                        chat_inserts[inserted_chat_positions[chat_id]] = row
+                        chat_index[chat_id] = (-1, row)
+                    elif old_entry:
                         row_number = old_entry[0]
                         data_updates.append({
                             "range": (
@@ -395,6 +400,7 @@ class GoogleSheetsClient:
                             "values": [row],
                         })
                     else:
+                        inserted_chat_positions[chat_id] = len(chat_inserts)
                         chat_inserts.append(row)
                         chat_index[chat_id] = (-1, row)
 
