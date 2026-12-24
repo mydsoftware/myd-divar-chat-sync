@@ -44,5 +44,5 @@ def test_ignores_non_chat_and_nested_paths():
 def test_rejects_invalid_controls_shape():
     import pytest
 
-    with pytest.raises(ValueError, match="controls"):
+    with pytest.raises(TypeError, match="controls"):
         extract_conversations({"controls": {}})
