@@ -2,7 +2,7 @@
 
 سامانه آرشیو و همگام‌سازی افزایشی گفتگوهای حساب دیوار با یک Google Sheets مرکزی؛ با سه محیط اجرای مستقل: Windows، Android/Termux و GitHub Actions.
 
-> وضعیت: هسته مشترک، دروازه Sheets و ابزار کشف شناسه از snapshot صفحه /chat آماده‌اند. استخراج زنده پیام‌ها و اتصال واقعی به حساب/Google Sheets هنوز فعال نشده است.
+> وضعیت: هسته مشترک، Gateway مرکزی، کشف شناسه گفتگو و واردسازی خروجی پیام‌های DOM آماده‌اند. پیمایش خودکار همه گفتگوها و Collector تمام‌خودکار هنوز فعال نشده است.
 
 ## معماری
 - **Shared Python Core:** مدل داده، نرمال‌سازی، اعتبارسنجی و dedup.
@@ -20,7 +20,7 @@ python -m pip install -e .
 myd-chat-sync discover --snapshot page-structure.json --output conversation_ids.json
 ```
 
-این فرمان فقط شناسه‌های گفتگو را استخراج می‌کند؛ پیام‌ها را دریافت یا به Google Sheets ارسال نمی‌کند. چت پستچی حذف می‌شود و شناسه‌های UUID و کوتاه پشتیبانی می‌شوند.
+این فرمان فقط شناسه‌های گفتگو را استخراج می‌کند؛ پیام‌ها را دریافت یا به Google Sheets ارسال نمی‌کند. چت پستچی حذف می‌شود و شناسه‌های UUID و کوتاه پشتیبانی می‌شوند.\n\n## واردسازی پیام‌های استخراج‌شده از DOM\n\nدر صفحه یک گفتگوی بازشده، خروجی JSON ابزار Console که شامل `conversation_id`، `captured_at` و آرایه `messages` است را ذخیره کنید. سپس: \n\n```bash\nmyd-chat-sync import-dom --snapshot conversation-messages.json --output sync-batch.json\n```\n\nبرای ارسال همان batch به Google Sheets پس از تنظیم `MYD_SYNC_ENDPOINT` و `MYD_SYNC_TOKEN`: \n\n```bash\nmyd-chat-sync import-dom --snapshot conversation-messages.json --push\n```\n\nفرمان ابتدا فایل SyncBatch را می‌سازد و فقط در صورت تعیین `--push` آن را ارسال می‌کند. فیلد `time` در DOM فقط ساعت نمایشی است و تاریخ/منطقه زمانی ندارد؛ بنابراین `timestamp` در قرارداد برابر زمان ثبت snapshot است و این موضوع با `timestamp_quality=observed_at` مشخص می‌شود. ساعت اصلی دیوار جداگانه در ستون `display_time` ذخیره می‌شود. شناسه‌های DOM مانند `index` و `cache_index` شناسه پیام محسوب نمی‌شوند. کلید fallback از گفتگو، فرستنده، متن، ساعت نمایشی، تاریخ capture و شمارنده پیام‌های کاملاً مشابه ساخته می‌شود؛ در نبود شناسه native تضمین یکتایی مطلق ممکن نیست.
 
 ## نصب Windows
 
@@ -60,7 +60,7 @@ python -m pip install -e ".[dev]"
 2. [x] Gateway مرکزی با dedup
 3. [x] کشف شناسه از ساختار واقعی صفحه /chat
 4. [ ] پیمایش کامل فهرست و تأیید تعداد کل گفتگوها
-5. [ ] دریافت پیام‌ها از API رسمی یا DOM صفحه گفتگو
+5. [x] واردسازی پیام‌ها از خروجی DOM و تبدیل به قرارداد مشترک SyncBatch
 6. [ ] راه‌اندازی واقعی Google Sheets
 7. [ ] تکمیل و آزمون مستقل Windows، Android/Termux و GitHub Actions
 
