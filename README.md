@@ -75,28 +75,9 @@ myd-chat-sync collect-windows --profile personal --max-chats 10
 نسخه Android Native در فاز مستقل Kotlin/WebView پیاده‌سازی خواهد شد؛ روش Termux در معماری هدف نهایی نیست.
 
 <!-- legacy Termux setup retained below for historical reference until Android Native release -->
-## Android / Termux (Legacy)
+## Android Native
 
-```bash
-pkg update
-pkg install python git
-git clone https://github.com/mydsoftware/myd-divar-chat-sync.git
-cd myd-divar-chat-sync
-python -m venv .venv
-. .venv/bin/activate
-python -m pip install -e .
-```
-
-فایل OAuth Desktop client را با نام `credentials.json` به‌صورت امن به دستگاه منتقل کنید. سپس:
-
-```bash
-export MYD_GOOGLE_SPREADSHEET_ID="YOUR_SPREADSHEET_ID"
-export MYD_GOOGLE_OPEN_BROWSER=0
-myd-chat-sync sheets-auth
-myd-chat-sync sheets-check
-```
-
-در Termux، URL چاپ‌شده را در مرورگر همان گوشی باز کنید تا callback به سرور محلی Termux برگردد. توکن OAuth هر دستگاه جداگانه ساخته می‌شود؛ `token.json` ویندوز را در گوشی کپی نکنید.
+نسخه Android Native در فاز مستقل Kotlin/WebView پیاده‌سازی خواهد شد. اجرای Termux بخشی از معماری هدف نهایی نیست.
 
 ## متغیرهای محیطی
 
