@@ -399,6 +399,7 @@ class GoogleSheetsClient:
                             ),
                             "values": [row],
                         })
+                        chat_index[chat_id] = (row_number, row)
                     else:
                         inserted_chat_positions[chat_id] = len(chat_inserts)
                         chat_inserts.append(row)
