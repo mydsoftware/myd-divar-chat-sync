@@ -1,6 +1,14 @@
 name: MYD Divar Chat Sync
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - "src/**"
+      - "tests/**"
+      - "google-apps-script/**"
+      - "pyproject.toml"
+      - ".github/workflows/divar-chat-sync.yml"
   workflow_dispatch:
   schedule:
     - cron: "17 */6 * * *"
