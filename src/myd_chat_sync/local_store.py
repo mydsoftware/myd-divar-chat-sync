@@ -247,7 +247,7 @@ class SQLiteChatStore:
                                 direction, text, timestamp, attachment, identity_quality,
                                 extra_json, created_at, updated_at, message_key)
                                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-                            values,
+                            (*values[:-2], now, now, values[-1]),
                         )
                         message_inserted += 1
 
