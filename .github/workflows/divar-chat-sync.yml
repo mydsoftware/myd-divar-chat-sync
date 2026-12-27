@@ -2,7 +2,7 @@ name: MYD Divar Chat Sync
 
 on:
   push:
-    branches: [main]
+    branches: [main, feature/android-local-import-phase2]
     paths:
       - "src/**"
       - "tests/**"
