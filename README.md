@@ -22,6 +22,19 @@ myd-chat-sync discover --snapshot page-structure.json --output conversation_ids.
 
 این فرمان فقط شناسه‌های گفتگو را استخراج می‌کند؛ پیام‌ها را دریافت یا به Google Sheets ارسال نمی‌کند. چت پستچی حذف می‌شود و شناسه‌های UUID و کوتاه پشتیبانی می‌شوند.\n\n## واردسازی پیام‌های استخراج‌شده از DOM\n\nدر صفحه یک گفتگوی بازشده، خروجی JSON ابزار Console که شامل `conversation_id`، `captured_at` و آرایه `messages` است را ذخیره کنید. سپس: \n\n```bash\nmyd-chat-sync import-dom --snapshot conversation-messages.json --output sync-batch.json\n```\n\nبرای ارسال همان batch به Google Sheets پس از تنظیم `MYD_SYNC_ENDPOINT` و `MYD_SYNC_TOKEN`: \n\n```bash\nmyd-chat-sync import-dom --snapshot conversation-messages.json --push\n```\n\nفرمان ابتدا فایل SyncBatch را می‌سازد و فقط در صورت تعیین `--push` آن را ارسال می‌کند. فیلد `time` در DOM فقط ساعت نمایشی است و تاریخ/منطقه زمانی ندارد؛ بنابراین `timestamp` در قرارداد برابر زمان ثبت snapshot است و این موضوع با `timestamp_quality=observed_at` مشخص می‌شود. ساعت اصلی دیوار جداگانه در ستون `display_time` ذخیره می‌شود. شناسه‌های DOM مانند `index` و `cache_index` شناسه پیام محسوب نمی‌شوند. کلید fallback از گفتگو، فرستنده، متن، ساعت نمایشی، تاریخ capture و شمارنده پیام‌های کاملاً مشابه ساخته می‌شود؛ در نبود شناسه native تضمین یکتایی مطلق ممکن نیست.
 
+## آرشیو محلی SQLite در Android/Termux
+
+برای واردسازی فایل SyncBatch به پایگاه داده محلی:
+
+```bash
+python -m pip install -e .
+mkdir -p "$HOME/.local/share/myd-divar-chat"
+chmod 700 "$HOME/.local/share/myd-divar-chat"
+python -m myd_chat_sync.local_import --input sync-batch.json --db "$HOME/.local/share/myd-divar-chat/archive.sqlite3"
+```
+
+این فرمان فایل را با مدل Pydantic اعتبارسنجی می‌کند، گفتگوها و پیام‌ها را به‌صورت تراکنشی و idempotent در SQLite ذخیره می‌کند و نسخه خام JSON را با SHA-256 نگه می‌دارد. فایل نمونه `tests/fixtures/synthetic-sync-batch.json` صرفاً داده آزمایشی است و داده واقعی حساب دیوار نیست. جزئیات: [راهنمای فاز ۲](docs/ANDROID_LOCAL_IMPORT_PHASE2.md).
+
 ## نصب Windows
 
 ```powershell
