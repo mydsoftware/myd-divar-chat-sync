@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "source": "synthetic-test-fixture-not-real-divar-data",
+  "run_id": "synthetic-run-001",
+  "chats": [
+    {
+      "chat_id": "synthetic-chat-001",
+      "ad_id": "synthetic-ad-001",
+      "contact_name": "مخاطب آزمایشی",
+      "metadata": {
+        "synthetic": true
+      }
+    }
+  ],
+  "messages": [
+    {
+      "chat_id": "synthetic-chat-001",
+      "message_id": "synthetic-message-001",
+      "message_key": "synthetic-message-key-001",
+      "text": "این پیام صرفاً داده آزمایشی است.",
+      "timestamp": "2026-12-27T10:00:00Z",
+      "direction": "incoming",
+      "identity_quality": "native"
+    }
+  ],
+  "started_at": "2026-12-27T10:01:00Z"
+}
