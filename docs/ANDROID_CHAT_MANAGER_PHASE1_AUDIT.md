@@ -133,3 +133,41 @@ Commit مبنا: `975d3b036296aaa2de2b2b0448caa86a18dd79eb`
 - Playwright Python system requirements: https://playwright.dev/python/docs/intro
 - Playwright Android automation API (experimental, Node.js/ADB based): https://playwright.dev/docs/api/class-android
 - Termux storage and private environment notes: https://github.com/termux/termux-packages/wiki/Termux-execution-environment
+
+
+## 9. تکمیل جستجوی تمام شاخه‌ها و تاریخچه GitHub (2026-12-27)
+
+تمام شاخه‌های قابل مشاهده مخزن با Git Trees API و فایل‌های هر شاخه بررسی شدند:
+
+| شاخه | وضعیت | نتیجه جستجوی داده واقعی |
+|---|---|---|
+| `main` | شاخه اصلی | هیچ فایل JSON مکالمه/خروجی استخراج وجود ندارد |
+| `feature/direct-google-sheets-api` | شاخه توسعه اتصال مستقیم و Collector ویندوز | هیچ فایل JSON مکالمه/خروجی استخراج وجود ندارد |
+| `feature/android-chat-manager-phase1-audit` | شاخه همین ممیزی | فقط مستندات ممیزی؛ داده واقعی ندارد |
+
+جستجوی تاریخچه فایل با مسیرهای زیر نیز هیچ commitی برنگرداند؛ یعنی این فایل‌ها در تاریخچه قابل جستجوی Git مخزن ثبت نشده‌اند:
+
+- `conversation-messages.json`
+- `sync-batch.json`
+- `conversation_ids.json`
+- `data/conversation-messages.json`
+- `exports/conversation-messages.json`
+
+فایل `.gitignore` در شاخه‌ها صریحاً snapshotها و خروجی‌های محلی حاوی داده شخصی را نادیده می‌گیرد. بنابراین نبودن آن‌ها در GitHub با سیاست امنیتی مخزن سازگار است.
+
+Actions artifacts نیز در زمان بررسی صفر مورد داشتند؛ در نتیجه JSON از artifactهای ذخیره‌شده Workflow نیز قابل بازیابی نبود.
+
+### یافته مهم شاخه توسعه
+
+شاخه `feature/direct-google-sheets-api` نسبت به `main` کد بیشتری دارد:
+- `src/myd_chat_sync/collectors/base.py`: قرارداد مستقل Collector
+- `src/myd_chat_sync/collectors/windows.py`: Collector ویندوز با Playwright، پروفایل persistent و پیمایش inbox/history
+- `src/myd_chat_sync/queue.py`: صف محلی SQLite و outbox
+- `docs/WINDOWS_AUTO_COLLECTOR.md`: راهنمای اجرای Collector ویندوز
+- `docs/SHARED_CORE_CONTRACT.md`: قرارداد مشترک بین پلتفرم‌ها
+
+README همین شاخه تصریح می‌کند که Android Native در نقشه راه آن، Kotlin/WebView است و Termux روش هدف نهایی آن شاخه نیست. این با تصمیم فعلی کاربر برای نسخه Python/Termux یکسان نیست؛ بنابراین می‌توانیم قرارداد مشترک و منطق هسته را استفاده کنیم، اما باید سازگاری runtime اندروید را جداگانه طراحی و اثبات کنیم.
+
+### نتیجه نهایی جستجو
+
+**فایل JSON واقعی در هیچ‌یک از سه شاخه، تاریخچه فایل‌های GitHub یا Actions artifacts پیدا نشد.** داده محلی کاربر ظاهراً هرگز commit نشده و از GitHub قابل بازیابی نیست. هیچ فایل نمونه یا داده ساختگی به‌عنوان داده واقعی جایگزین نشده است.
