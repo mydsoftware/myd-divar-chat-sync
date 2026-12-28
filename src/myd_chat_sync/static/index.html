@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#111827"><title>MYD Divar Chat Manager</title>
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<header class="topbar"><div><div class="brand">MYD <span>Divar Chat Manager</span></div><div class="subtitle">آرشیو محلی گفتگوها</div></div><div id="connection" class="connection"><i></i> در حال اتصال</div></header>
+<main class="layout">
+<section class="overview">
+<div class="welcome"><div><h1>مدیریت گفتگوها</h1><p>اطلاعات روی همین دستگاه ذخیره می‌شود.</p></div><label class="upload-button" for="jsonFile">＋ ورود فایل JSON</label><input id="jsonFile" type="file" accept=".json,application/json" hidden></div>
+<div class="stats"><article class="stat"><span>گفتگوها</span><strong id="chatCount">—</strong></article><article class="stat"><span>پیام‌ها</span><strong id="messageCount">—</strong></article><article class="stat"><span>آرشیوها</span><strong id="archiveCount">—</strong></article></div>
+<div id="notice" class="notice" role="status" aria-live="polite"></div>
+</section>
+<section class="workspace">
+<aside class="chat-panel"><div class="panel-heading"><h2>گفتگوها</h2><span id="chatTotal" class="muted"></span></div><div class="search-wrap"><input id="search" type="search" placeholder="جستجو در نام، شناسه و متن پیام…" autocomplete="off"></div><div id="chatList" class="chat-list"><div class="empty">در حال بارگذاری…</div></div></aside>
+<section class="message-panel"><div id="conversationHeader" class="conversation-header"><div class="empty-state-icon">☷</div><div><h2>یک گفتگو انتخاب کنید</h2><p>پیام‌های آن در این بخش نمایش داده می‌شوند.</p></div></div><div id="messages" class="messages"><div class="empty">هنوز گفتگویی انتخاب نشده است.</div></div></section>
+</section><footer>نسخه محلی · فقط قابل دسترسی از همین دستگاه · MYD</footer>
+</main><script src="/static/app.js" defer></script>
+</body></html>
