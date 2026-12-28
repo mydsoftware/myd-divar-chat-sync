@@ -10,7 +10,7 @@ from urllib.parse import urlsplit
 
 import uvicorn
 from fastapi import FastAPI, File, HTTPException, Query, Request, UploadFile
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
@@ -57,17 +57,17 @@ def create_app(database_path: str | Path | None = None) -> FastAPI:
     async def local_only_and_origin_guard(request: Request, call_next):
         client_host = request.client.host if request.client else ""
         if client_host not in ALLOWED_CLIENTS:
-            raise HTTPException(status_code=403, detail="دسترسی فقط از دستگاه محلی مجاز است.")
+            return JSONResponse(status_code=403, content={"detail": "دسترسی فقط از دستگاه محلی مجاز است."})
 
         if request.method in {"POST", "PUT", "PATCH", "DELETE"}:
             fetch_site = request.headers.get("sec-fetch-site", "")
             if fetch_site == "cross-site":
-                raise HTTPException(status_code=403, detail="درخواست cross-site رد شد.")
+                return JSONResponse(status_code=403, content={"detail": "درخواست cross-site رد شد."})
             origin = request.headers.get("origin")
             if origin:
                 origin_host = urlsplit(origin).netloc
                 if origin_host != request.headers.get("host"):
-                    raise HTTPException(status_code=403, detail="Origin درخواست معتبر نیست.")
+                    return JSONResponse(status_code=403, content={"detail": "Origin درخواست معتبر نیست."})
         return await call_next(request)
 
     @app.get("/", include_in_schema=False)
