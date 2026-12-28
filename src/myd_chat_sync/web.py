@@ -204,7 +204,7 @@ def main() -> int:
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--db", default=str(_default_db_path()))
     args = parser.parse_args()
-    if args.host not in {"127.0.0.1", "localhost", "::1"}:
+    if args.host not in {"127.0.0.1", "localhost"}:
         parser.error("برای حفاظت از داده‌های خصوصی، سرور فقط روی loopback اجرا می‌شود.")
     if not 1 <= args.port <= 65535:
         parser.error("پورت باید بین 1 و 65535 باشد.")
