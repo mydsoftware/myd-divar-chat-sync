@@ -29,7 +29,7 @@ def batch():
 
 
 def test_dashboard_and_health_endpoint(tmp_path):
-    client = TestClient(create_app(tmp_path / "archive.db"))
+    client = TestClient(create_app(tmp_path / "archive.db"), base_url="http://127.0.0.1")
     response = client.get("/")
     assert response.status_code == 200
     assert "MYD Divar Chat Manager" in response.text
@@ -41,7 +41,7 @@ def test_dashboard_and_health_endpoint(tmp_path):
 
 
 def test_upload_search_and_message_browsing(tmp_path):
-    client = TestClient(create_app(tmp_path / "archive.db"))
+    client = TestClient(create_app(tmp_path / "archive.db"), base_url="http://127.0.0.1")
     response = client.post(
         "/api/import",
         files={"file": ("sample.json", json.dumps(batch(), ensure_ascii=False),
@@ -62,7 +62,7 @@ def test_upload_search_and_message_browsing(tmp_path):
 
 
 def test_invalid_json_is_rejected_without_partial_import(tmp_path):
-    client = TestClient(create_app(tmp_path / "archive.db"))
+    client = TestClient(create_app(tmp_path / "archive.db"), base_url="http://127.0.0.1")
     response = client.post(
         "/api/import",
         files={"file": ("bad.json", "{broken", "application/json")},
@@ -72,7 +72,7 @@ def test_invalid_json_is_rejected_without_partial_import(tmp_path):
 
 
 def test_non_json_file_is_rejected(tmp_path):
-    client = TestClient(create_app(tmp_path / "archive.db"))
+    client = TestClient(create_app(tmp_path / "archive.db"), base_url="http://127.0.0.1")
     response = client.post(
         "/api/import",
         files={"file": ("notes.txt", "not json", "text/plain")},
@@ -81,7 +81,7 @@ def test_non_json_file_is_rejected(tmp_path):
 
 
 def test_cross_origin_upload_is_rejected(tmp_path):
-    client = TestClient(create_app(tmp_path / "archive.db"))
+    client = TestClient(create_app(tmp_path / "archive.db"), base_url="http://127.0.0.1")
     response = client.post(
         "/api/import",
         headers={"origin": "http://attacker.example"},
@@ -92,7 +92,7 @@ def test_cross_origin_upload_is_rejected(tmp_path):
 
 
 def test_unknown_chat_returns_404(tmp_path):
-    client = TestClient(create_app(tmp_path / "archive.db"))
+    client = TestClient(create_app(tmp_path / "archive.db"), base_url="http://127.0.0.1")
     response = client.get("/api/chats/missing/messages")
     assert response.status_code == 404
 
@@ -100,7 +100,7 @@ def test_unknown_chat_returns_404(tmp_path):
 def test_upload_size_limit_is_enforced(tmp_path):
     app = create_app(tmp_path / "archive.db")
     app.state.max_import_bytes = 12
-    client = TestClient(app)
+    client = TestClient(app, base_url="http://127.0.0.1")
     response = client.post(
         "/api/import",
         files={"file": ("large.json", json.dumps(batch()), "application/json")},
