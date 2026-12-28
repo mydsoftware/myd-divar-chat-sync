@@ -50,7 +50,7 @@ def create_app(database_path: str | Path | None = None) -> FastAPI:
     app.state.max_import_bytes = DEFAULT_MAX_IMPORT_BYTES
     app.add_middleware(
         TrustedHostMiddleware,
-        allowed_hosts=["127.0.0.1", "localhost", "testserver"],
+        allowed_hosts=["127.0.0.1", "localhost"],
     )
 
     @app.middleware("http")
