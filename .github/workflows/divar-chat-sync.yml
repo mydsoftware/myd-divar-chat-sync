@@ -2,7 +2,7 @@ name: MYD Divar Chat Sync
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, feature/android-local-import-phase2]
   push:
     branches: [main, feature/android-local-import-phase2, feature/android-local-web-ui-phase3]
     paths:
