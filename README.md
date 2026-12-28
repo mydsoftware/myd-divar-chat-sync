@@ -35,6 +35,14 @@ python -m myd_chat_sync.local_import --input sync-batch.json --db "$HOME/.local/
 
 این فرمان فایل را با مدل Pydantic اعتبارسنجی می‌کند، گفتگوها و پیام‌ها را به‌صورت تراکنشی و idempotent در SQLite ذخیره می‌کند و نسخه خام JSON را با SHA-256 نگه می‌دارد. فایل نمونه `tests/fixtures/synthetic-sync-batch.json` صرفاً داده آزمایشی است و داده واقعی حساب دیوار نیست. جزئیات: [راهنمای فاز ۲](docs/ANDROID_LOCAL_IMPORT_PHASE2.md).
 
+## داشبورد وب محلی Android/Termux
+
+پس از نصب پروژه، داشبورد محلی را اجرا کنید:
+
+    myd-chat-web --host 127.0.0.1 --port 8765 --db "$HOME/.local/share/myd-divar-chat/archive.sqlite3"
+
+در مرورگر همان گوشی آدرس http://127.0.0.1:8765 را باز کنید. داشبورد امکان مشاهده و جستجوی گفتگوها و پیام‌ها و واردسازی SyncBatch JSON را دارد. سرویس فقط روی loopback اجرا می‌شود و دسترسی LAN ندارد. جزئیات: [راهنمای فاز ۳](docs/ANDROID_LOCAL_WEB_UI_PHASE3.md).
+
 ## نصب Windows
 
 ```powershell
