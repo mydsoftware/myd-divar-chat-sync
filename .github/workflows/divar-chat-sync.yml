@@ -4,8 +4,9 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [main, feature/android-local-import-phase2]
+    branches: [main, feature/android-local-import-phase2, feature/android-local-web-ui-phase3]
     paths:
+      - "webapp/**"
       - "src/**"
       - "tests/**"
       - "google-apps-script/**"
